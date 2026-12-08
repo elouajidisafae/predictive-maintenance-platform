@@ -1,0 +1,16 @@
+services:
+  postgres:
+    build: ./docker/postgres
+    environment:
+      POSTGRES_USER: maintenance_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "maintenance_admin", "-d", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  postgres_data:
