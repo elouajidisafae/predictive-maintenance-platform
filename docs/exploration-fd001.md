@@ -43,6 +43,18 @@ Le script a été exécuté en ligne de commande dans le cloud avec trois fichie
 
 Ces cinq essais sont des tests fonctionnels du script en ligne de commande. Les tests unitaires isolés des fonctions Python restent à formaliser. Les statistiques du tableau précédent proviennent des contrôles PowerShell sur les fichiers NASA, tandis que l’exécution du script Python sur ces fichiers reste à faire.
 
-Les données brutes sont conservées localement dans `data/raw/`, ignoré par Git. L’étape suivante sera la conversion TXT vers CSV et l’ingestion dans HDFS/Hive.
+Les données brutes sont conservées localement dans `data/raw/`, ignoré par Git. Les CSV générés localement sont ignorés dans `data/staging/`.
+
+## Conversion TXT vers CSV
+
+Depuis PowerShell, à la racine du dépôt :
+
+```powershell
+python .\scripts\data\convert_fd001.py --raw-dir .\data\raw --output-dir .\data\staging
+```
+
+Le script valide les trois fichiers TXT avant de générer les CSV en UTF-8, avec une virgule comme séparateur et une ligne d’en-tête. Les fichiers contiennent respectivement 20 631 lignes de données pour `train_FD001.csv`, 13 096 pour `test_FD001.csv` et 100 pour `RUL_FD001.csv`. Les mesures conservent leur représentation d’origine. Le CSV RUL associe chaque valeur à son `engine_id`, de 1 à 100.
+
+Le script remplace les CSV du même nom en cas de nouvelle exécution. Les fichiers TXT sont lus uniquement. Le chargement dans HDFS et Hive est une opération distincte.
 
 Source NASA. [Turbofan Engine Degradation Simulation Data Set](https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/)
