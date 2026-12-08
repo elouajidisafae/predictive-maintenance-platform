@@ -46,3 +46,22 @@ Ces cinq essais sont des tests fonctionnels du script en ligne de commande. Les 
 Les données brutes sont conservées localement dans `data/raw/`, ignoré par Git. La conversion et le chargement sont décrits dans [l’étape 5](05_ingestion.md).
 
 Source NASA. [Turbofan Engine Degradation Simulation Data Set](https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/)
+
+## Vérifier FD002, FD003 et FD004
+
+Le même script accepte `--dataset FD002`, `--dataset FD003` et `--dataset FD004`. Pour chaque sous-ensemble, il vérifie les compteurs attendus, les identifiants et la continuité des cycles. Les lignes de `RUL_FD00x.txt` sont associées aux moteurs de test par leur position.
+
+| Sous-ensemble | Lignes train | Moteurs train | Lignes test | Moteurs test et lignes RUL |
+| --- | ---: | ---: | ---: | ---: |
+| FD001 | 20 631 | 100 | 13 096 | 100 |
+| FD002 | 53 759 | 260 | 33 991 | 259 |
+| FD003 | 24 720 | 100 | 16 596 | 100 |
+| FD004 | 61 249 | 249 | 41 214 | 248 |
+
+Ces compteurs sont les références utilisées par le script. Pour FD004, vérifier le nombre de moteurs dans les fichiers eux-mêmes, car certains résumés du jeu de données inversent les deux compteurs. En cas d’écart sur l’archive utilisée, conserver le diagnostic et vérifier l’origine des fichiers.
+
+```powershell
+python .\scripts\04_exploration\validate_fd001.py --dataset FD002 --raw-dir .\data\raw
+```
+
+Répéter pour FD003 et FD004, puis suivre [l’ingestion](05_ingestion.md).

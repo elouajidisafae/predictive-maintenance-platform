@@ -1,14 +1,18 @@
 [CmdletBinding()]
 param(
-    [string]$InputDir = 'data/staging'
+    [string]$InputDir = 'data/staging',
+    [ValidateSet('FD001', 'FD002', 'FD003', 'FD004')]
+    [string]$Dataset = 'FD001'
 )
 
 $ErrorActionPreference = 'Stop'
-$hdfsDir = '/data/raw/cmapss/fd001'
+$Dataset = $Dataset.ToUpperInvariant()
+$datasetPath = $Dataset.ToLowerInvariant()
+$hdfsDir = "/data/raw/cmapss/$datasetPath"
 $fileDirectories = [ordered]@{
-    'train_FD001.csv' = 'train'
-    'test_FD001.csv' = 'test'
-    'RUL_FD001.csv' = 'rul'
+    "train_${Dataset}.csv" = 'train'
+    "test_${Dataset}.csv" = 'test'
+    "RUL_${Dataset}.csv" = 'rul'
 }
 
 function Invoke-Compose {
@@ -75,4 +79,4 @@ try {
     }
 }
 
-Write-Output 'FD001 HDFS upload completed.'
+Write-Output "$Dataset HDFS upload completed."

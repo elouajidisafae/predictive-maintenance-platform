@@ -43,3 +43,20 @@ docker compose run --build --rm spark /opt/spark/bin/spark-submit --master 'loca
 Spark vérifie dans le metastore les tables `cmapss_raw.fd001_train`, `cmapss_raw.fd001_test` et `cmapss_raw.fd001_rul`. Le contrôle attend respectivement 20 631, 13 096 et 100 lignes de données ainsi que les identifiants moteur de 1 à 100 dans chaque table.
 
 Validation cloud sur des données simulées aux dimensions de FD001. Beeline a créé les tables et lu un premier cycle. Spark a confirmé les trois nombres de lignes et les 100 identifiants dans chaque table.
+
+## Reproduire l’ingestion pour les autres sous-ensembles
+
+Le suffixe `fd001` des scripts historiques est conservé pour les commandes existantes. Le paramètre `--dataset` ou `-Dataset` sélectionne les fichiers et les chemins propres à chaque sous-ensemble.
+
+Depuis PowerShell, démarrer HiveServer2 et exécuter le parcours pour un sous-ensemble à la fois. Arrêter les commandes en cas d’erreur.
+
+```powershell
+docker compose up -d --wait --wait-timeout 300 hive-server
+$dataset = 'FD002'
+python .\scripts\05_ingestion\convert_fd001.py --dataset $dataset --raw-dir .\data\raw --output-dir .\data\staging
+.\scripts\05_ingestion\upload_fd001.ps1 -Dataset $dataset
+.\scripts\05_ingestion\register_cmapss_tables.ps1 -Dataset $dataset
+docker compose run --build --rm spark /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g /opt/project/scripts/05_ingestion/check_fd001_tables.py --dataset $dataset
+```
+
+Reprendre le bloc avec FD003 puis FD004. Les tables portent le préfixe du sous-ensemble dans `cmapss_raw`. Spark vérifie les nombres de lignes et les identifiants de chaque table. [Compteurs attendus](04_exploration.md)

@@ -35,3 +35,17 @@ docker compose run --rm spark /opt/spark/bin/spark-submit --master 'local[2]' --
 Le job relit chacune des tables Parquet et compare ses lignes à celles de la table brute dans les deux sens, doublons compris. Il attend 20 631 lignes d’entraînement, 13 096 lignes de test et 100 lignes RUL. Une relance remplace le contenu des trois tables préparées. Le message final `FD001 prepared tables validation passed.` confirme l’ensemble des écritures et des comparaisons. Les tables brutes restent en lecture seule.
 
 Dans le cloud, deux exécutions consécutives sur des données simulées aux dimensions de FD001 ont produit les mêmes lignes dans les trois tables, sans doublons supplémentaires. Les fichiers Parquet ont été vérifiés dans HDFS avec un facteur de réplication de 1. Le mode `--check-only` a également réussi après les deux écritures. L’écriture sur les données NASA reste à valider sur Windows.
+
+## Préparer FD002, FD003 et FD004
+
+Après validation de l’ingestion du sous-ensemble, appliquer les mêmes contrôles puis écrire ses tables préparées. Les chemins HDFS utilisent le nom du sous-ensemble en minuscules.
+
+```powershell
+$dataset = 'FD002'
+$preparedDir = "/data/prepared/cmapss/$($dataset.ToLowerInvariant())"
+docker compose exec -T namenode hdfs dfs -mkdir -p $preparedDir
+docker compose exec -T namenode hdfs dfs -chown spark $preparedDir
+docker compose run --rm spark /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g /opt/project/scripts/06_preparation/prepare_fd001.py --dataset $dataset --write-prepared
+```
+
+Répéter pour FD003 et FD004 avant d’exécuter le [benchmark](07_benchmark_stockage.md). Chaque exécution écrit uniquement les trois tables du sous-ensemble choisi dans `cmapss_prepared` et vérifie leur contenu.
