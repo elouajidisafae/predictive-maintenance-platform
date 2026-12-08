@@ -85,3 +85,16 @@ docker compose exec -T namenode hdfs dfs -cat /warehouse/tablespace/external/hiv
 ```
 
 La requête et la lecture HDFS doivent toutes deux afficher `maintenance-hive-ok`.
+
+## Spark en mode local
+
+Le service Compose `spark` lance un job PySpark avec Spark 4.0.1 en mode `local[2]`. Le test lit le fichier HDFS créé à l'étape Hive et vérifie qu'il contient une seule ligne, `maintenance-hive-ok`. Spark rejoint HDFS sur le réseau Compose. Le conteneur se ferme après le job.
+
+Depuis PowerShell, après avoir réussi le test d'écriture Hive ci-dessus :
+
+```powershell
+docker compose config --quiet
+docker compose run --rm spark
+```
+
+Le conteneur doit finir avec le code 0 et afficher `Spark read from HDFS: maintenance-hive-ok`. Ce test lit le fichier via son URI HDFS. L'accès aux tables par le metastore Hive sera vérifié séparément.

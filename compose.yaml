@@ -105,6 +105,24 @@ services:
       timeout: 15s
       retries: 20
 
+  spark:
+    image: apache/spark:4.0.1-python3
+    profiles: [spark]
+    depends_on:
+      datanode:
+        condition: service_healthy
+    volumes:
+      - ./scripts/spark:/opt/project/spark:ro
+    command:
+      - /opt/spark/bin/spark-submit
+      - --master
+      - local[2]
+      - --driver-memory
+      - 1g
+      - /opt/project/spark/check_hdfs.py
+      - hdfs://namenode:8020/warehouse/tablespace/external/hive/maintenance_hive_smoke/maintenance-hive-smoke.txt
+      - maintenance-hive-ok
+
 volumes:
   postgres_data:
   namenode_data:
