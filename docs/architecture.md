@@ -56,3 +56,32 @@ docker compose exec -T namenode hdfs dfs -cat /maintenance-smoke.txt
 ```
 
 Les deux services doivent afficher `healthy`, le rapport doit lister un DataNode actif et la dernière commande doit afficher `maintenance-hdfs-ok`.
+
+## Hive
+
+Hive 4.0.1 utilise deux services Compose. `hive-metastore` initialise et utilise la base PostgreSQL `hive_metastore`. `hive-server` accepte les requêtes SQL via HiveServer2. Au démarrage, le metastore prépare les répertoires HDFS avec le compte `hadoop` du cluster de développement. Les tables sont stockées sous `/warehouse/tablespace`. Le sondage des notifications Hive est désactivé pour ce pipeline batch de développement.
+
+Depuis PowerShell, avec le fichier local `.env` déjà configuré pour PostgreSQL :
+
+```powershell
+docker compose config --quiet
+docker compose up -d --build --wait --wait-timeout 300 hive-server
+docker compose ps hive-metastore hive-server
+docker compose exec -T hive-server beeline -u jdbc:hive2://localhost:10000/default -n hive -e 'SHOW DATABASES'
+```
+
+Les deux services doivent afficher `healthy` et la requête doit afficher la base Hive `default`. Pour vérifier aussi le stockage, crée une table de test dédiée, charge un fichier, puis relis-le depuis Hive et HDFS.
+
+```powershell
+docker compose exec -T hive-server bash -ec 'echo maintenance-hive-ok > /tmp/maintenance-hive-smoke.txt'
+$query = @'
+CREATE EXTERNAL TABLE IF NOT EXISTS maintenance_hive_smoke (message STRING)
+STORED AS TEXTFILE LOCATION '/warehouse/tablespace/external/hive/maintenance_hive_smoke';
+LOAD DATA LOCAL INPATH '/tmp/maintenance-hive-smoke.txt' OVERWRITE INTO TABLE maintenance_hive_smoke;
+SELECT message FROM maintenance_hive_smoke;
+'@
+docker compose exec -T hive-server beeline -u jdbc:hive2://localhost:10000/default -n hive -e $query
+docker compose exec -T namenode hdfs dfs -cat /warehouse/tablespace/external/hive/maintenance_hive_smoke/maintenance-hive-smoke.txt
+```
+
+La requête et la lecture HDFS doivent toutes deux afficher `maintenance-hive-ok`.

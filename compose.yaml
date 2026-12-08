@@ -46,6 +46,65 @@ services:
       timeout: 8s
       retries: 12
 
+  hive-metastore:
+    build:
+      context: ./docker
+      dockerfile: hive/Dockerfile
+    image: predictive-maintenance-hive:4.0.1
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      datanode:
+        condition: service_healthy
+    command:
+      - bash
+      - -ec
+      - |
+        (
+          export HADOOP_USER_NAME=hadoop
+          timeout 75 hdfs dfsadmin -safemode wait
+          hdfs dfs -mkdir -p /tmp /warehouse/tablespace/managed/hive /warehouse/tablespace/external/hive
+          hdfs dfs -chmod 1777 /tmp
+          hdfs dfs -chown hive /warehouse/tablespace/managed/hive /warehouse/tablespace/external/hive
+        )
+        if ! schematool -dbType postgres -info; then
+          schematool -dbType postgres -initSchema
+        fi
+        exec hive --service metastore
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "echo > /dev/tcp/127.0.0.1/9083"]
+      interval: 10s
+      timeout: 5s
+      retries: 24
+
+  hive-server:
+    build:
+      context: ./docker
+      dockerfile: hive/Dockerfile
+    image: predictive-maintenance-hive:4.0.1
+    environment:
+      HIVESERVER2_PID_DIR: /run/hiveserver2
+    tmpfs:
+      - /run/hiveserver2:mode=1777
+    depends_on:
+      hive-metastore:
+        condition: service_healthy
+    command:
+      - hive
+      - --service
+      - hiveserver2
+      - --hiveconf
+      - hive.metastore.uris=thrift://hive-metastore:9083
+      - --hiveconf
+      - hive.notification.event.poll.interval=0s
+    healthcheck:
+      test: ["CMD", "beeline", "-u", "jdbc:hive2://127.0.0.1:10000/default", "-n", "hive", "-e", "SELECT 1"]
+      interval: 15s
+      timeout: 15s
+      retries: 20
+
 volumes:
   postgres_data:
   namenode_data:
