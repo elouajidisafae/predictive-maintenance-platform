@@ -12,5 +12,41 @@ services:
       timeout: 3s
       retries: 12
 
+  namenode:
+    build: ./docker/hdfs
+    image: predictive-maintenance-hdfs:3.4.2
+    command:
+      - bash
+      - -ec
+      - |
+        if [ ! -f /var/lib/hadoop/namenode/current/VERSION ]; then
+          hdfs namenode -format -nonInteractive
+        fi
+        exec hdfs namenode
+    volumes:
+      - namenode_data:/var/lib/hadoop/namenode
+    healthcheck:
+      test: ["CMD", "hdfs", "dfsadmin", "-safemode", "get"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+
+  datanode:
+    build: ./docker/hdfs
+    image: predictive-maintenance-hdfs:3.4.2
+    command: ["hdfs", "datanode"]
+    depends_on:
+      namenode:
+        condition: service_healthy
+    volumes:
+      - datanode_data:/var/lib/hadoop/datanode
+    healthcheck:
+      test: ["CMD-SHELL", "hdfs dfsadmin -report -live | grep -F 'Live datanodes (1)'"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+
 volumes:
   postgres_data:
+  namenode_data:
+  datanode_data:

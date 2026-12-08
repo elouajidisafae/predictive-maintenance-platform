@@ -38,3 +38,21 @@ docker compose exec postgres psql -U maintenance_admin -d postgres -c "SELECT da
 ```
 
 Le fichier `.env` contient le mot de passe local et est ignoré par Git.
+
+## HDFS
+
+Hadoop 3.4.2 utilise un NameNode pour les métadonnées et un DataNode pour les blocs. Chaque service a son propre volume persistant. Le facteur de réplication est de 1 pour cet environnement de développement à un seul DataNode. Hive et Spark pourront joindre HDFS via `hdfs://namenode:8020` sur le réseau Compose.
+
+Depuis PowerShell, démarrer HDFS et vérifier la lecture d'un fichier écrit dans le cluster.
+
+```powershell
+docker compose config --quiet
+docker compose up -d --build --wait --wait-timeout 180 namenode datanode
+docker compose ps namenode datanode
+docker compose exec -T namenode hdfs dfsadmin -report -live
+docker compose exec -T namenode timeout 75 hdfs dfsadmin -safemode wait
+docker compose exec -T namenode bash -ec 'echo maintenance-hdfs-ok | hdfs dfs -put -f - /maintenance-smoke.txt'
+docker compose exec -T namenode hdfs dfs -cat /maintenance-smoke.txt
+```
+
+Les deux services doivent afficher `healthy`, le rapport doit lister un DataNode actif et la dernière commande doit afficher `maintenance-hdfs-ok`.
