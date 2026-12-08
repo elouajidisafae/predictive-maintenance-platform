@@ -5,7 +5,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $hdfsDir = '/data/raw/cmapss/fd001'
-$fileNames = 'train_FD001.csv', 'test_FD001.csv', 'RUL_FD001.csv'
+$fileDirectories = [ordered]@{
+    'train_FD001.csv' = 'train'
+    'test_FD001.csv' = 'test'
+    'RUL_FD001.csv' = 'rul'
+}
 
 function Invoke-Compose {
     param([string[]]$DockerArguments)
@@ -16,7 +20,7 @@ function Invoke-Compose {
     }
 }
 
-$files = foreach ($name in $fileNames) {
+$files = foreach ($name in $fileDirectories.Keys) {
     $file = Get-Item -LiteralPath (Join-Path $InputDir $name)
     if ($file.PSIsContainer -or $file.Length -eq 0) {
         throw "Expected a non-empty CSV file: $($file.FullName)"
@@ -35,20 +39,31 @@ try {
         $target = "$tempDir/$($file.Name)"
         Invoke-Compose @('cp', $file.FullName, "namenode:${target}")
         Invoke-Compose @('exec', '-T', '-u', 'root', 'namenode', 'chmod', '0644', $target)
+        $expectedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash
+        $copiedHash = Invoke-Compose @('exec', '-T', 'namenode', 'sha256sum', $target)
+        if (($copiedHash -split '\s+')[0] -ne $expectedHash) {
+            throw "SHA-256 mismatch after container copy: $($file.Name)"
+        }
+
+        Invoke-Compose @(
+            'exec', '-T', 'namenode', 'bash', '-ec',
+            'tail -n +2 -- $1 > $2', '_', $target, "$target.data"
+        )
     }
 
-    Invoke-Compose @('exec', '-T', 'namenode', 'hdfs', 'dfs', '-mkdir', '-p', $hdfsDir)
-
     foreach ($file in $files) {
-        $remote = "$hdfsDir/$($file.Name)"
-        Invoke-Compose @('exec', '-T', 'namenode', 'hdfs', 'dfs', '-put', '-f', "$tempDir/$($file.Name)", $remote)
-        $expectedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file.FullName).Hash
+        $remoteDir = "$hdfsDir/$($fileDirectories[$file.Name])"
+        $remote = "$remoteDir/$($file.Name)"
+        Invoke-Compose @('exec', '-T', 'namenode', 'hdfs', 'dfs', '-mkdir', '-p', $remoteDir)
+        $payload = "$tempDir/$($file.Name).data"
+        $payloadHash = Invoke-Compose @('exec', '-T', 'namenode', 'sha256sum', $payload)
+        Invoke-Compose @('exec', '-T', 'namenode', 'hdfs', 'dfs', '-put', '-f', $payload, $remote)
         $hashLine = Invoke-Compose @(
             'exec', '-T', 'namenode', 'bash', '-o', 'pipefail', '-c',
             'hdfs dfs -cat $1 | sha256sum', '_', $remote
         )
         $actualHash = ($hashLine -split '\s+')[0]
-        if ($actualHash -ne $expectedHash) {
+        if ($actualHash -ne ($payloadHash -split '\s+')[0]) {
             throw "SHA-256 mismatch: $remote"
         }
         Write-Output "Verified $remote (SHA-256)"

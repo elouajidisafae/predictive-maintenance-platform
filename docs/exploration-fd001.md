@@ -64,9 +64,27 @@ Depuis PowerShell, à la racine du dépôt, après la conversion CSV et avec Doc
 ```powershell
 docker compose up -d --wait --wait-timeout 180 namenode datanode
 .\scripts\data\upload_fd001.ps1
-docker compose exec -T namenode hdfs dfs -ls /data/raw/cmapss/fd001
+docker compose exec -T namenode hdfs dfs -ls -R /data/raw/cmapss/fd001
 ```
 
-Le script charge les trois CSV FD001 dans `/data/raw/cmapss/fd001` et compare l’empreinte SHA-256 de chaque fichier relu dans HDFS à celle de son fichier local. Le résultat attendu est `FD001 HDFS upload completed.` et trois fichiers listés dans HDFS. Une relance remplace les fichiers FD001 portant les mêmes noms.
+Le script compare l’empreinte SHA-256 de chaque CSV local à celle de sa copie dans le conteneur. Il retire ensuite l’en-tête de la copie temporaire, charge les lignes de données dans `/data/raw/cmapss/fd001` et vérifie leur empreinte après relecture dans HDFS. Les CSV de `data/staging/` conservent leurs en-têtes. Le résultat attendu est `FD001 HDFS upload completed.` et un CSV dans chacun des sous-dossiers `train/`, `test/` et `rul/`. Une relance remplace les fichiers du même nom dans ces sous-dossiers. Les fichiers éventuellement chargés auparavant à la racine de `fd001/` restent disponibles.
+
+## Tables externes Hive et contrôle Spark SQL
+
+Chaque table externe pointe vers le sous-dossier HDFS de son fichier. Les colonnes des cycles, des identifiants moteur et de la RUL sont des entiers. Les réglages et mesures sont de type `DOUBLE`.
+
+Après le chargement, exécuter le SQL via HiveServer2 et lancer le contrôle Spark depuis PowerShell :
+
+```powershell
+docker compose up -d --wait --wait-timeout 300 hive-server
+Get-Content -Raw .\sql\hive\create_fd001_tables.sql |
+    docker compose exec -T hive-server beeline -u jdbc:hive2://localhost:10000/default -n hive -f /dev/stdin
+
+docker compose run --build --rm spark /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g /opt/project/spark/check_fd001_tables.py
+```
+
+Spark vérifie dans le metastore les tables `cmapss_raw.fd001_train`, `cmapss_raw.fd001_test` et `cmapss_raw.fd001_rul`. Le contrôle attend respectivement 20 631, 13 096 et 100 lignes de données ainsi que les identifiants moteur de 1 à 100 dans chaque table.
+
+Validation cloud sur des données simulées aux dimensions de FD001. Beeline a créé les tables et lu un premier cycle. Spark a confirmé les trois nombres de lignes et les 100 identifiants dans chaque table.
 
 Source NASA. [Turbofan Engine Degradation Simulation Data Set](https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/)
