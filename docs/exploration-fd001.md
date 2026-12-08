@@ -57,4 +57,16 @@ Le script valide les trois fichiers TXT avant de générer les CSV en UTF-8, ave
 
 Le script remplace les CSV du même nom en cas de nouvelle exécution. Les fichiers TXT sont lus uniquement. Le chargement dans HDFS et Hive est une opération distincte.
 
+## Chargement des CSV dans HDFS
+
+Depuis PowerShell, à la racine du dépôt, après la conversion CSV et avec Docker Desktop ouvert :
+
+```powershell
+docker compose up -d --wait --wait-timeout 180 namenode datanode
+.\scripts\data\upload_fd001.ps1
+docker compose exec -T namenode hdfs dfs -ls /data/raw/cmapss/fd001
+```
+
+Le script charge les trois CSV FD001 dans `/data/raw/cmapss/fd001` et compare l’empreinte SHA-256 de chaque fichier relu dans HDFS à celle de son fichier local. Le résultat attendu est `FD001 HDFS upload completed.` et trois fichiers listés dans HDFS. Une relance remplace les fichiers FD001 portant les mêmes noms.
+
 Source NASA. [Turbofan Engine Degradation Simulation Data Set](https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/)
