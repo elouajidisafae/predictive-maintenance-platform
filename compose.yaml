@@ -118,7 +118,7 @@ services:
     environment:
       SPARK_CONF_DIR: /opt/project/spark-conf
     volumes:
-      - ./scripts/spark:/opt/project/spark:ro
+      - ./scripts:/opt/project/scripts:ro
       - ./docker/spark/conf:/opt/project/spark-conf:ro
     command:
       - /opt/spark/bin/spark-submit
@@ -126,7 +126,7 @@ services:
       - local[2]
       - --driver-memory
       - 1g
-      - /opt/project/spark/check_hdfs.py
+      - /opt/project/scripts/03_infrastructure/check_hdfs.py
       - hdfs://namenode:8020/warehouse/tablespace/external/hive/maintenance_hive_smoke/maintenance-hive-smoke.txt
       - maintenance-hive-ok
 

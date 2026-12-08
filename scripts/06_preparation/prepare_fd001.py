@@ -1,11 +1,18 @@
-"""Run read-only quality checks on the three FD001 Hive tables."""
+"""Check FD001 quality and optionally publish validated Parquet tables."""
 
 import argparse
+from collections import Counter
+from pathlib import Path
+import sys
 
 from pyspark.sql import SparkSession, functions as F
 from pyspark.sql.types import DoubleType, FloatType
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "05_ingestion"))
 from check_fd001_tables import EXPECTED_ROWS
+
+PREPARED_DATABASE = "cmapss_prepared"
+PREPARED_ROOT = "hdfs://namenode:8020/data/prepared/cmapss/fd001"
 
 
 def invalid_value_counts(frame):
@@ -37,8 +44,7 @@ def non_contiguous_engines(frame):
     ).count()
 
 
-def diagnose(spark):
-    frames = {name: spark.table(f"cmapss_raw.{name}") for name in EXPECTED_ROWS}
+def diagnose(frames):
     anomalies = []
     for name, frame in frames.items():
         row_count = frame.count()
@@ -76,17 +82,71 @@ def diagnose(spark):
     return not anomalies
 
 
+def write_prepared(spark, frames):
+    spark.sql(f"CREATE DATABASE IF NOT EXISTS {PREPARED_DATABASE} LOCATION '{PREPARED_ROOT}'")
+    for name, frame in frames.items():
+        table = f"{PREPARED_DATABASE}.{name}"
+        location = f"{PREPARED_ROOT}/{name}"
+        columns = ", ".join(
+            f"`{field.name}` {field.dataType.simpleString()}" for field in frame.schema.fields
+        )
+        spark.sql(f"CREATE TABLE IF NOT EXISTS {table} ({columns}) USING PARQUET LOCATION '{location}'")
+
+        metadata = {
+            row.col_name: row.data_type
+            for row in spark.sql(f"DESCRIBE TABLE EXTENDED {table}").collect()
+        }
+        provider = metadata.get("Provider", "")
+        actual_location = metadata.get("Location")
+        if actual_location != location or provider.lower() != "parquet":
+            raise ValueError(
+                f"{table}: expected Parquet at {location}, found {provider!r} at {actual_location!r}"
+            )
+        if spark.table(table).schema.simpleString() != frame.schema.simpleString():
+            raise ValueError(f"{table}: prepared and raw schemas differ")
+
+    for name, frame in frames.items():
+        table = f"{PREPARED_DATABASE}.{name}"
+        frame.write.mode("overwrite").insertInto(table)
+        prepared = spark.table(table)
+        expected_count = EXPECTED_ROWS[name]
+        # FD001 sizes are checked before writing. Bound the readback even if a table has extra rows.
+        expected_rows = Counter(map(tuple, frame.collect()))
+        written_rows = Counter(map(tuple, prepared.take(expected_count + 1)))
+        if written_rows != expected_rows:
+            raise ValueError(f"{table}: prepared rows differ from the raw table")
+        print(f"{table}: {expected_count} rows verified")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check-only", action="store_true", help="Run the read-only diagnostic")
-    parser.parse_args()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check-only", action="store_true", help="Run the read-only diagnostic (default)")
+    mode.add_argument("--write-prepared", action="store_true", help="Write prepared tables after validation")
+    args = parser.parse_args()
 
-    spark = SparkSession.builder.appName("diagnose-fd001").enableHiveSupport().getOrCreate()
+    spark = (
+        SparkSession.builder.appName("prepare-fd001")
+        .config("spark.sql.shuffle.partitions", "8")
+        .enableHiveSupport()
+        .getOrCreate()
+    )
     try:
         spark.sparkContext.setLogLevel("WARN")
-        if not diagnose(spark):
+        frames = {name: spark.table(f"cmapss_raw.{name}") for name in EXPECTED_ROWS}
+        if args.write_prepared:
+            for frame in frames.values():
+                frame.cache()
+        if not diagnose(frames):
             return 1
         print("FD001 quality diagnostic passed.")
+        if args.write_prepared:
+            try:
+                write_prepared(spark, frames)
+            except ValueError as error:
+                print(f"FAIL: {error}", file=sys.stderr)
+                return 1
+            print("FD001 prepared tables validation passed.")
         return 0
     finally:
         spark.stop()

@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "04_exploration"))
 from validate_fd001 import TRAJECTORIES, validate_rul, validate_trajectory
 
 TRAJECTORY_HEADER = (

@@ -1,4 +1,4 @@
-# Architecture du projet
+# Étape 3 — Infrastructure et architecture
 
 Le projet utilise Windows 11 et PowerShell pour le développement, avec Docker Compose et des conteneurs Linux. Power BI Desktop s'exécute sous Windows.
 
@@ -13,10 +13,7 @@ Les fichiers NASA C-MAPSS (FD001 en premier) sont convertis en CSV et chargés d
 | `compose.yaml` | Configuration des services Docker Compose |
 | `docker/` | Images et configuration des services |
 | `data/raw/`, `data/staging/` | Fichiers locaux de travail, ignorés par Git |
-| `src/ingestion/`, `src/processing/` | Ingestion et traitements Spark SQL |
-| `src/benchmarks/`, `src/features/` | Benchmarks et variables temporelles |
-| `src/ml/`, `src/reporting/` | Modèles Spark ML et export JDBC |
-| `sql/hive/`, `sql/reporting/` | Tables Hive et requêtes de reporting |
+| `scripts/` | Scripts et SQL regroupés par étape du projet |
 | `powerbi/`, `tests/`, `docs/` | Rapports, tests et documentation |
 
 Les répertoires des étapes suivantes seront ajoutés au fil des livrables.
@@ -107,7 +104,7 @@ Depuis PowerShell, après avoir créé `default.maintenance_hive_smoke` avec le 
 
 ```powershell
 docker compose up -d --wait --wait-timeout 300 hive-metastore
-docker compose run --build --rm spark /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g /opt/project/spark/check_hive.py
+docker compose run --build --rm spark /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g /opt/project/scripts/03_infrastructure/check_hive.py
 ```
 
 Le job doit finir avec le code 0 et afficher `Spark SQL read from Hive: maintenance-hive-ok`.
