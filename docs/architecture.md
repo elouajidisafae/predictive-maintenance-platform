@@ -94,7 +94,20 @@ Depuis PowerShell, après avoir réussi le test d'écriture Hive ci-dessus :
 
 ```powershell
 docker compose config --quiet
-docker compose run --rm spark
+docker compose run --build --rm spark
 ```
 
-Le conteneur doit finir avec le code 0 et afficher `Spark read from HDFS: maintenance-hive-ok`. Ce test lit le fichier via son URI HDFS. L'accès aux tables par le metastore Hive sera vérifié séparément.
+Le conteneur doit finir avec le code 0 et afficher `Spark read from HDFS: maintenance-hive-ok`. Ce test lit le fichier via son URI HDFS. Le test suivant vérifie l'accès aux tables par le metastore Hive.
+
+### Lecture d'une table Hive avec Spark SQL
+
+L'image Spark embarque les bibliothèques du client Hive 4.0.1. Le catalogue Hive utilise le metastore distant `thrift://hive-metastore:9083`.
+
+Depuis PowerShell, après avoir créé `default.maintenance_hive_smoke` avec le test Hive :
+
+```powershell
+docker compose up -d --wait --wait-timeout 300 hive-metastore
+docker compose run --build --rm spark /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g /opt/project/spark/check_hive.py
+```
+
+Le job doit finir avec le code 0 et afficher `Spark SQL read from Hive: maintenance-hive-ok`.

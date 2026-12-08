@@ -106,13 +106,20 @@ services:
       retries: 20
 
   spark:
-    image: apache/spark:4.0.1-python3
+    build:
+      context: ./docker/spark
+      additional_contexts:
+        hive-client: service:hive-metastore
+    image: predictive-maintenance-spark:4.0.1
     profiles: [spark]
     depends_on:
       datanode:
         condition: service_healthy
+    environment:
+      SPARK_CONF_DIR: /opt/project/spark-conf
     volumes:
       - ./scripts/spark:/opt/project/spark:ro
+      - ./docker/spark/conf:/opt/project/spark-conf:ro
     command:
       - /opt/spark/bin/spark-submit
       - --master
