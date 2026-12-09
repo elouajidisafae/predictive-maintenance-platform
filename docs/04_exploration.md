@@ -31,7 +31,7 @@ Le script vérifie les dimensions attendues, les identifiants moteur de 1 à 100
 
 ## Tests du script pour le rapport
 
-Le script a été exécuté en ligne de commande dans le cloud avec trois fichiers temporaires générés aux dimensions de FD001. Chaque scénario d’erreur a été vérifié en isolant une anomalie. Les assertions portaient sur le code de sortie et sur le message de diagnostic.
+Le script a été exécuté en ligne de commande dans l’environnement de validation avec trois fichiers temporaires générés aux dimensions de FD001. Chaque scénario d’erreur a été vérifié en isolant une anomalie. Les assertions portaient sur le code de sortie et sur le message de diagnostic.
 
 | Scénario | Résultat attendu | Résultat observé |
 | --- | --- | --- |

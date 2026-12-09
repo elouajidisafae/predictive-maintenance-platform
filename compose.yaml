@@ -105,6 +105,38 @@ services:
       timeout: 15s
       retries: 20
 
+  zookeeper:
+    image: zookeeper:3.9.4
+    profiles: [hbase]
+    volumes:
+      - zookeeper_data:/data
+      - zookeeper_log:/datalog
+    healthcheck:
+      test: ["CMD", "zkServer.sh", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  hbase:
+    build: ./docker/hbase
+    hostname: hbase
+    profiles: [hbase]
+    environment:
+      HADOOP_USER_NAME: hadoop
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+      datanode:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          bash -ec 'exec 3<>/dev/tcp/127.0.0.1/8080; printf "GET /status/cluster HTTP/1.0\r\n\r\n" >&3; read -r line <&3; [[ $$line == *200* ]]'
+      interval: 10s
+      timeout: 8s
+      retries: 24
+
   spark:
     build:
       context: ./docker/spark
@@ -134,3 +166,5 @@ volumes:
   postgres_data:
   namenode_data:
   datanode_data:
+  zookeeper_data:
+  zookeeper_log:

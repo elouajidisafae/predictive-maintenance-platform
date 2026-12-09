@@ -23,6 +23,10 @@ docker compose exec -T namenode hdfs dfs -cat '/data/benchmarks/cmapss/fd001/<id
 
 ## Validation du protocole
 
-Le premier essai cloud a effectué trois répétitions sur des données simulées aux dimensions de FD001. Les neuf relectures ont retrouvé les 20 631 lignes et la requête SQL a retourné les mêmes résultats pour les trois formats. Les mesures issues de cet essai servent à vérifier le programme. Les comparaisons à présenter dans le rapport doivent provenir de l’exécution sur les fichiers NASA, avec les paramètres et le poste de mesure indiqués.
+Le premier essai de validation a effectué trois répétitions sur des données simulées aux dimensions de FD001. Les neuf relectures ont retrouvé les 20 631 lignes et la requête SQL a retourné les mêmes résultats pour les trois formats. Les mesures issues de cet essai servent à vérifier le programme. Les comparaisons à présenter dans le rapport doivent provenir de l’exécution sur les fichiers NASA, avec les paramètres et le poste de mesure indiqués.
 
-FD002, FD003 et FD004 ont ensuite passé le même test cloud, après validation, conversion, chargement HDFS et préparation en Parquet. Les quatre CSV de mesures ont été relus dans HDFS. Chacun contient neuf mesures, soit trois répétitions pour chacun des trois formats. Le module Avro a été fourni au job cloud avec le même JAR que celui spécifié dans le Dockerfile.
+FD002, FD003 et FD004 ont ensuite passé le même test de validation, après validation, conversion, chargement HDFS et préparation en Parquet. Les quatre CSV de mesures ont été relus dans HDFS. Chacun contient neuf mesures, soit trois répétitions pour chacun des trois formats. Le module Avro a été fourni au job de validation avec le même JAR que celui spécifié dans le Dockerfile.
+
+## Résultats sur le poste Windows
+
+Les CSV et la synthèse des mesures sont dans le [dossier des résultats de stockage](resultats-benchmarks/stockage/README.md).

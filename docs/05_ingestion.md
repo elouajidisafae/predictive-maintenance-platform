@@ -42,7 +42,7 @@ docker compose run --build --rm spark /opt/spark/bin/spark-submit --master 'loca
 
 Spark vérifie dans le metastore les tables `cmapss_raw.fd001_train`, `cmapss_raw.fd001_test` et `cmapss_raw.fd001_rul`. Le contrôle attend respectivement 20 631, 13 096 et 100 lignes de données ainsi que les identifiants moteur de 1 à 100 dans chaque table.
 
-Validation cloud sur des données simulées aux dimensions de FD001. Beeline a créé les tables et lu un premier cycle. Spark a confirmé les trois nombres de lignes et les 100 identifiants dans chaque table.
+Validation sur des données simulées aux dimensions de FD001. Beeline a créé les tables et lu un premier cycle. Spark a confirmé les trois nombres de lignes et les 100 identifiants dans chaque table.
 
 ## Reproduire l’ingestion pour les autres sous-ensembles
 

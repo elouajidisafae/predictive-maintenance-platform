@@ -108,3 +108,31 @@ docker compose run --build --rm spark /opt/spark/bin/spark-submit --master 'loca
 ```
 
 Le job doit finir avec le code 0 et afficher `Spark SQL read from Hive: maintenance-hive-ok`.
+
+## HBase et ZooKeeper
+
+HBase 2.6.4 utilise ZooKeeper 3.9.4 pour la coordination et stocke ses données dans `hdfs://namenode:8020/hbase`. Le profil Compose `hbase` active les deux services. Le master, le serveur de régions et l’API REST partagent un conteneur dans cet environnement de développement. Le port REST 8080 est accessible sur le réseau Compose.
+
+Depuis PowerShell à la racine du projet, avec le fichier `.env` habituel :
+
+```powershell
+docker compose --profile hbase config --quiet
+docker compose up -d --build --wait --wait-timeout 300 hbase
+docker compose ps zookeeper hbase
+```
+
+La commande démarre aussi ZooKeeper et HDFS. Les services ZooKeeper et HBase doivent afficher `healthy`. Pour vérifier une écriture et une lecture réelles dans une table dédiée :
+
+```powershell
+$table = 'smoke_' + [guid]::NewGuid().ToString('N')
+@"
+create '$table', 'd'
+put '$table', 'engine_1', 'd:message', 'maintenance-hbase-ok'
+get '$table', 'engine_1', 'd:message'
+disable '$table'
+drop '$table'
+exit
+"@ | docker compose exec -T hbase hbase shell -n
+```
+
+La lecture doit afficher `maintenance-hbase-ok`. Le script supprime ensuite sa table temporaire. En cas d’échec du démarrage, consulter `docker compose logs --tail 100 zookeeper hbase`.
