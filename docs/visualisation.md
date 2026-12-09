@@ -142,3 +142,7 @@ L’entraînement contient les trajectoires jusqu’à la panne. Le test représ
 Pour accéder aux **trois réglages opérationnels**, relancer l’export Hive de la section précédente. Les exports précédents restent utilisables pour les 21 capteurs. L’analyse de flotte exploite les CSV exportés par Spark et calcule les agrégats descriptifs dans FastAPI. Les temps Spark, les débits et les comparaisons HBase–Parquet affichés dans les benchmarks doivent provenir des essais correspondants. Aucun temps de traitement de flotte n’est estimé depuis l’interface.
 
 Pour une démonstration, commencer sur FD001, comparer deux capteurs d’un moteur, puis sélectionner deux moteurs dans la flotte et observer le nombre de moteurs présents au dernier cycle. Terminer dans les benchmarks en comparant le stockage de FD001 et FD004. Les sorties ML permettront ensuite d’ajouter la prédiction de RUL et de risque, le classement de maintenance, l’explicabilité et les comparaisons entre modèles. Power BI reste dédié à la synthèse décisionnelle.
+
+## Page de synthèse Power BI
+
+La [configuration Power Query et le guide de la page Power BI](../powerbi/README.md) couvrent les douze CSV de benchmark FD001 à FD004. Ces résultats sont déjà dans le dépôt. Pour afficher les trajectoires et les réglages opérationnels de ces mêmes jeux dans React, exécuter l’export Hive avec `--dataset FD001 FD002 FD003 FD004`.

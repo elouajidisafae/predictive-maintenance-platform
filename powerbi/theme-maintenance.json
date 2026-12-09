@@ -1,0 +1,7 @@
+{
+  "name": "Maintenance prédictive",
+  "dataColors": ["#AD3764", "#347E79", "#73518D", "#E683A7", "#5A2A36"],
+  "background": "#FFF6F8",
+  "foreground": "#422330",
+  "tableAccent": "#AD3764"
+}
