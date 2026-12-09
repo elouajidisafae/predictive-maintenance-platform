@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+:root { font-family: Inter, "Segoe UI", system-ui, sans-serif; color: #212322; background: #f8f8f4; }
+body { margin: 0; }
+button, select, a { cursor: pointer; }
+button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #b3411f; outline-offset: 3px; }
+.shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
+.sidebar { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 27px 16px 22px; border-right: 1px solid #e6e6de; background: white; }
+.brand { display: flex; align-items: center; gap: 11px; margin: 0 6px 42px; line-height: 1.18; }
+.brand-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 auto; border-radius: 11px; color: white; background: #24544c; }
+.brand strong, .brand div span { display: block; }
+.brand div span { font-size: 13px; color: #636760; }
+.nav { display: grid; gap: 6px; }
+.nav button { display: flex; align-items: center; gap: 10px; border-radius: 8px; padding: 11px 10px; color: #525852; text-align: left; font-size: 14px; font-weight: 600; }
+.nav button:hover { background: #f4f4ef; }
+.nav button[aria-current] { background: #e5efeb; color: #214d45; }
+.source-label { display: flex; align-items: center; gap: 8px; margin: auto 8px 0; color: #636760; font-size: 12px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 65px; padding: 12px clamp(16px, 4vw, 52px); background: #fff; border-bottom: 1px solid #e6e6de; color: #49504b; font-size: 13px; font-weight: 600; }
+.crumb { margin: 0 8px; color: #777d76; }
+.content { display: grid; gap: 20px; max-width: 1440px; margin-inline: auto; padding: 28px clamp(16px, 4vw, 52px) 40px; }
+.hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 22px; padding: 30px; border-radius: 15px; background: #f4e1d3; }
+.section-label { color: #87371f; font-size: 12px; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
+.hero h1 { margin: 4px 0 6px; font-size: clamp(34px, 5vw, 58px); font-weight: 760; line-height: 1.04; letter-spacing: -.055em; }
+.hero p:last-child { color: #554239; max-width: 60ch; font-size: 14px; line-height: 1.5; }
+.filter, .metric-filter { display: grid; gap: 5px; font-size: 12px; font-weight: 650; white-space: nowrap; }
+select { border: 1px solid #cccfc7; border-radius: 8px; background: white; padding: 8px 12px; font-size: 14px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.stats > div, .panel, .status { min-width: 0; border: 1px solid #e6e6de; border-radius: 12px; background: white; }
+.stats > div { display: grid; gap: 4px; padding: 15px 19px; }
+.stats span, .panel-header p { color: #595e58; font-size: 13px; }
+.stats strong { color: #24544c; font-size: 25px; font-weight: 740; font-variant-numeric: tabular-nums; }
+.status { padding: 18px; }
+.panel-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 17px 19px; flex-wrap: wrap; }
+.panel-header h2, .panel-header p, .table-controls { display: flex; align-items: center; gap: 7px; }
+.panel-header h2 { font-size: 19px; font-weight: 730; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; text-align: left; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { border-top: 1px solid #e8e9e4; padding: 10px 16px; white-space: nowrap; }
+thead th { background: #f7f8f5; font-weight: 690; }
+tbody th { font-weight: 650; }
+@media (max-width: 750px) {
+  .shell { grid-template-columns: 1fr; }
+  .sidebar { position: static; height: auto; padding: 10px 16px; border: 0; border-bottom: 1px solid #e6e6de; }
+  .brand, .source-label { display: none; }
+  .nav { display: flex; flex-wrap: wrap; }
+}
+@media (max-width: 500px) {
+  .hero { align-items: flex-start; flex-direction: column; padding: 20px; }
+  .topbar { flex-wrap: wrap; }
+  .stats { grid-template-columns: 1fr; gap: 6px; }
+  .stats > div { display: flex; align-items: center; justify-content: space-between; padding-block: 8px; }
+}

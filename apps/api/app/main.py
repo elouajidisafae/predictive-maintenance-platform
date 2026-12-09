@@ -1,0 +1,112 @@
+from csv import DictReader
+from enum import Enum
+from pathlib import Path
+from statistics import median
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+
+class Study(str, Enum):
+    stockage = "stockage"
+    acces = "acces"
+    scalabilite = "scalabilite"
+
+
+class Dataset(str, Enum):
+    fd001 = "FD001"
+    fd002 = "FD002"
+    fd003 = "FD003"
+    fd004 = "FD004"
+
+
+class Metrics(BaseModel):
+    bytes: int | None = None
+    write_ms: float
+    read_ms: float | None = None
+    query_ms: float | None = None
+    point_ms: float | None = None
+    history_ms: float | None = None
+    full_ms: float | None = None
+
+
+class Measurement(BaseModel):
+    factor: int
+    repetition: int
+    rows: int
+    format: str
+    metrics: Metrics
+
+
+class Summary(BaseModel):
+    factor: int
+    format: str
+    rows: int
+    repetitions: int
+    metrics: Metrics
+
+
+class Result(BaseModel):
+    dataset: Dataset
+    study: Study
+    measurements: list[Measurement]
+    summaries: list[Summary]
+
+
+RESULTS = Path(__file__).resolve().parents[3] / "docs" / "resultats-benchmarks"
+METRIC_FIELDS = {
+    Study.stockage: ("bytes", "write_ms", "read_ms", "query_ms"),
+    Study.acces: ("write_ms", "point_ms", "history_ms", "full_ms"),
+    Study.scalabilite: ("write_ms", "point_ms", "history_ms", "full_ms"),
+}
+
+
+def csv_path(study: Study, dataset: Dataset) -> Path:
+    path = RESULTS / study.value / f"{dataset.value}.csv"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Résultats indisponibles pour cette sélection.")
+    return path
+
+
+app = FastAPI(title="Benchmark Explorer API", version="0.1.0")
+
+
+@app.get("/api/benchmarks/{study}/{dataset}", response_model=Result, response_model_exclude_none=True)
+def get_benchmark(study: Study, dataset: Dataset) -> Result:
+    fields = METRIC_FIELDS[study]
+    groups: dict[tuple[int, str], list[Measurement]] = {}
+    with csv_path(study, dataset).open(encoding="utf-8-sig", newline="") as file:
+        measurements = [
+            Measurement(
+                factor=int(row.get("factor", 1)),
+                repetition=int(row["repetition"]),
+                rows=int(row["rows"]),
+                format=row["format"],
+                metrics=Metrics(**{field: row[field] for field in fields}),
+            )
+            for row in DictReader(file)
+        ]
+
+    for measurement in measurements:
+        groups.setdefault((measurement.factor, measurement.format), []).append(measurement)
+
+    summaries = [
+        Summary(
+            factor=factor,
+            format=format_name,
+            rows=group[0].rows,
+            repetitions=len(group),
+            metrics=Metrics(**{
+                field: median(getattr(row.metrics, field) for row in group)
+                for field in fields
+            }),
+        )
+        for (factor, format_name), group in sorted(groups.items())
+    ]
+    return Result(dataset=dataset, study=study, measurements=measurements, summaries=summaries)
+
+
+@app.get("/api/benchmarks/{study}/{dataset}/csv")
+def download_benchmark(study: Study, dataset: Dataset) -> FileResponse:
+    return FileResponse(csv_path(study, dataset), media_type="text/csv", filename=f"{study.value}-{dataset.value}.csv")

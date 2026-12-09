@@ -2,3 +2,6 @@
 /data/raw/
 /data/staging/
 __pycache__/
+/.venv-visualisation/
+/apps/web/node_modules/
+/apps/web/dist/
