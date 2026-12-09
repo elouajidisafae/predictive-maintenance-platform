@@ -3,11 +3,12 @@ from enum import Enum
 from pathlib import Path
 from statistics import median
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from .engines import SENSORS, Cycle, Split, list_engines, read_sensor
+from .engines import CorrelationMatrix, Cycle, Split, list_engines, read_correlation, read_sensor
+from .fleet import FleetSummary, summarize_fleet
 from .model_results import ModelMetric, Target, read_model_metrics
 
 
@@ -116,8 +117,8 @@ def download_benchmark(study: Study, dataset: Dataset) -> FileResponse:
 
 
 @app.get("/api/engines/{dataset}/{split}")
-def get_engines(dataset: Dataset, split: Split) -> dict[str, list[int] | tuple[str, ...]]:
-    return {"engines": list_engines(dataset.value, split), "sensors": SENSORS}
+def get_engines(dataset: Dataset, split: Split) -> dict[str, list[int] | list[str]]:
+    return list_engines(dataset.value, split)
 
 
 @app.get("/api/engines/{dataset}/{split}/{engine_id}/{sensor}")
@@ -128,3 +129,16 @@ def get_sensor_history(dataset: Dataset, split: Split, engine_id: int, sensor: s
 @app.get("/api/models/{dataset}/{target}")
 def get_model_metrics(dataset: Dataset, target: Target) -> list[ModelMetric]:
     return read_model_metrics(dataset.value, target)
+
+
+@app.get("/api/fleet/{dataset}/{split}/{sensor}")
+def get_fleet(
+    dataset: Dataset, split: Split, sensor: str,
+    engine_id: list[int] | None = Query(default=None),
+) -> FleetSummary:
+    return summarize_fleet(dataset.value, split, sensor, set(engine_id or ()))
+
+
+@app.get("/api/correlations/{dataset}/{split}/{engine_id}")
+def get_correlation(dataset: Dataset, split: Split, engine_id: int) -> CorrelationMatrix:
+    return read_correlation(dataset.value, split, engine_id)

@@ -7,7 +7,11 @@ from tempfile import NamedTemporaryFile
 
 from pyspark.sql import SparkSession
 
-COLUMNS = ("engine_id", "cycle", *(f"sensor_{number}" for number in range(1, 22)))
+COLUMNS = (
+    "engine_id", "cycle",
+    *(f"operational_setting_{number}" for number in range(1, 4)),
+    *(f"sensor_{number}" for number in range(1, 22)),
+)
 
 
 def export_history(spark, dataset: str, split: str, output_dir: Path) -> None:

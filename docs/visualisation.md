@@ -101,7 +101,7 @@ Pour vérifier la simulation, lancer Play et observer le changement de cycle et 
 
 ## Comparaison des modèles Spark ML
 
-La page **Modèles ML** ne réalise ni l’entraînement ni l’évaluation. Elle lit les métriques déjà calculées par Spark ML. Sans export disponible pour la sélection, elle affiche « Résultats ML en attente ».
+Le composant **Modèles ML** est préparé dans le code. Son entrée de navigation sera activée après intégration des résultats Spark ML.
 
 ### Préparer l’export
 
@@ -125,3 +125,20 @@ L’export contient une ligne par combinaison jeu, cible, évaluation, modèle e
 ### Vérifier dans React
 
 Avec l’API et Vite démarrés, ouvrir **Modèles ML**. Choisir le jeu, la cible puis l’évaluation. Vérifier que plusieurs modèles apparaissent dans le tableau et que décocher un modèle le retire du graphique. Changer de métrique pour contrôler les unités et comparer quelques valeurs avec le CSV d’origine. Une métrique absente pour un modèle apparaît sous la forme d’un tiret dans le tableau. Les prédictions moteur par moteur pourront être ajoutées après l’export correspondant.
+
+## Navigation et utilité des écrans
+
+La refonte s’appuie sur la fiche technique de visualisation. Elle utilise une palette rose dominante, des textes prune et des accents bleu-vert ou violets pour distinguer les séries.
+
+| Écran | Comment l’utiliser | Ce que montrent les résultats |
+|---|---|---|
+| **Vue d’ensemble** | Sélectionner FD001 à FD004 et ouvrir un écran d’analyse depuis les raccourcis. | Volumes de référence validés par le pipeline, conditions de fonctionnement et tailles HDFS mesurées sur les trajectoires d’entraînement. Les compteurs couvrent les groupes d’entraînement et de test. |
+| **Historique des capteurs** | Choisir un moteur et un signal, zoomer sur les cycles ou afficher une seconde courbe. Play, Pause, Reset et le sélecteur de vitesse pilotent la relecture. | Trajectoires mesurées, valeurs au cycle courant et matrice de Pearson par moteur. Les courbes comparées ont leurs propres échelles. Une corrélation proche de ±1 décrit une association linéaire et une série constante donne une corrélation indéfinie. |
+| **Analyse de flotte** | Choisir un signal et la flotte entière ou plusieurs moteurs, puis parcourir les cycles. | Moyenne, minimum, maximum et nombre de moteurs observés à chaque cycle. Lorsqu’un moteur atteint la fin de sa trajectoire, il sort de l’agrégat. La composition de la flotte peut donc changer entre deux cycles. Le tableau résume chaque moteur sur ses cycles disponibles. |
+| **Benchmarks** | Choisir Stockage, Accès ciblés ou Scalabilité, puis un jeu, une métrique et éventuellement un second jeu. | Les comparaisons utilisent les mesures archivées et affichent les nombres de lignes avec les médianes. Les répétitions et les CSV permettent de vérifier les écarts. Les facteurs ×2 et ×4 du benchmark de scalabilité utilisent des copies des trajectoires avec de nouveaux identifiants de moteur. |
+
+L’entraînement contient les trajectoires jusqu’à la panne. Le test représente une observation arrêtée avant la panne. Le cycle correspond au numéro d’observation du moteur, indépendamment de la vitesse de relecture de l’interface. Les identifiants sont propres au jeu et au groupe sélectionnés.
+
+Pour accéder aux **trois réglages opérationnels**, relancer l’export Hive de la section précédente. Les exports précédents restent utilisables pour les 21 capteurs. L’analyse de flotte exploite les CSV exportés par Spark et calcule les agrégats descriptifs dans FastAPI. Les temps Spark, les débits et les comparaisons HBase–Parquet affichés dans les benchmarks doivent provenir des essais correspondants. Aucun temps de traitement de flotte n’est estimé depuis l’interface.
+
+Pour une démonstration, commencer sur FD001, comparer deux capteurs d’un moteur, puis sélectionner deux moteurs dans la flotte et observer le nombre de moteurs présents au dernier cycle. Terminer dans les benchmarks en comparant le stockage de FD001 et FD004. Les sorties ML permettront ensuite d’ajouter la prédiction de RUL et de risque, le classement de maintenance, l’explicabilité et les comparaisons entre modèles. Power BI reste dédié à la synthèse décisionnelle.

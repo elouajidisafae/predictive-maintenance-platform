@@ -1,11 +1,13 @@
 import { StrictMode, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { Activity, ArrowRight, ChartNoAxesCombined, Database, Download, Gauge, Layers3, Scale, Table2, Waves } from "lucide-react"
+import { Activity, ArrowRight, ChartNoAxesCombined, Database, Download, Gauge, Layers3, LayoutDashboard, Table2, Waves } from "lucide-react"
 import { Button } from "./components/ui/button"
 import { BenchmarkChart } from "./benchmark-chart"
 import { datasets, formatValue, labels, metrics, number, studies, type Dataset, type Metric, type Result, type Study } from "./benchmarks"
 import { EngineExplorer } from "./engine-explorer"
-import { ModelComparator } from "./model-comparator"
+import { Overview } from "./overview"
+import { FleetExplorer } from "./fleet-explorer"
+import { DatasetComparison } from "./dataset-comparison"
 import "./style.css"
 
 const navigation = [
@@ -15,7 +17,8 @@ const navigation = [
 ] as const
 
 function App() {
-  const [active, setActive] = useState<"benchmarks" | "engines" | "models">("benchmarks")
+  const [active, setActive] = useState<"overview" | "benchmarks" | "engines" | "fleet">("overview")
+  const [explorationDataset, setExplorationDataset] = useState<Dataset>("FD001")
   const [study, setStudy] = useState<Study>("stockage")
   const [dataset, setDataset] = useState<Dataset>("FD001")
   const [metric, setMetric] = useState<Metric>("bytes")
@@ -28,17 +31,18 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController()
+    if (active !== "benchmarks") return
     fetch(source, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error("Impossible de charger les mesures. Vérifiez que l’API FastAPI est démarrée.")
         return response.json() as Promise<Result>
       })
-      .then(setResult)
+      .then((data) => { if (!controller.signal.aborted) setResult(data) })
       .catch((failure: unknown) => {
         if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Impossible de charger les mesures.")
       })
     return () => controller.abort()
-  }, [source])
+  }, [source, active])
 
   function chooseStudy(next: Study) {
     setActive("benchmarks")
@@ -57,22 +61,33 @@ function App() {
           <span className="brand-icon"><Activity aria-hidden size={22} /></span>
           <div><strong>Maintenance</strong><span>prédictive</span></div>
         </div>
-        <nav aria-label="Explorateurs" className="nav">
-          {navigation.map(({ key, icon: Icon }) => (
-            <button key={key} aria-current={active === "benchmarks" && study === key ? "page" : undefined} onClick={() => chooseStudy(key)}>
-              <Icon size={18} aria-hidden /> {studies[key].label}
-            </button>
-          ))}
+        <nav aria-label="Modules" className="nav">
+          <button aria-current={active === "overview" ? "page" : undefined} onClick={() => setActive("overview")}>
+            <LayoutDashboard size={18} aria-hidden /> Vue d’ensemble
+          </button>
           <button aria-current={active === "engines" ? "page" : undefined} onClick={() => setActive("engines")}>
             <Waves size={18} aria-hidden /> Historique moteur
           </button>
-          <button aria-current={active === "models" ? "page" : undefined} onClick={() => setActive("models")}>
-            <Scale size={18} aria-hidden /> Modèles ML
+          <button aria-current={active === "fleet" ? "page" : undefined} onClick={() => setActive("fleet")}>
+            <Layers3 size={18} aria-hidden /> Analyse de flotte
+          </button>
+          <button aria-current={active === "benchmarks" ? "page" : undefined} onClick={() => setActive("benchmarks")}>
+            <ChartNoAxesCombined size={18} aria-hidden /> Benchmarks
           </button>
         </nav>
         <div className="source-label"><Layers3 size={16} aria-hidden /> NASA C-MAPSS</div>
       </aside>
-      {active === "engines" ? <EngineExplorer /> : active === "models" ? <ModelComparator /> : <main>
+      {active === "overview" ? <Overview onOpen={(page, selected) => {
+        if (page === "benchmarks") {
+          setResult(undefined)
+          setError("")
+          setDataset(selected)
+        } else {
+          setExplorationDataset(selected)
+        }
+        setActive(page)
+      }} /> : active === "engines" ? <EngineExplorer initialDataset={explorationDataset} /> :
+        active === "fleet" ? <FleetExplorer initialDataset={explorationDataset} /> : <main className="workspace">
         <header className="topbar">
           <span>Benchmark Explorer <span aria-hidden className="crumb">/</span> {view.label}</span>
           {result && <Button asChild variant="outline" className="whitespace-nowrap"><a href={`${source}/csv`}><Download size={16} aria-hidden /> Exporter le CSV</a></Button>}
@@ -96,6 +111,11 @@ function App() {
               </select>
             </label>
           </section>
+          <div className="study-tabs" role="group" aria-label="Études Big Data">
+            {navigation.map(({ key, icon: Icon }) => <button key={key} aria-pressed={study === key} onClick={() => chooseStudy(key)}>
+              <Icon size={17} aria-hidden /> {studies[key].label}
+            </button>)}
+          </div>
           {error && <p role="alert" className="status">{error}</p>}
           {!result && !error && <p role="status" className="status">Chargement des mesures…</p>}
           {result && <>
@@ -115,6 +135,7 @@ function App() {
               </div>
               <BenchmarkChart result={result} study={study} metric={metric} />
             </section>
+            <DatasetComparison key={source} result={result} study={study} metric={metric} dataset={dataset} />
             <section className="panel" aria-labelledby="table-title">
               <div className="panel-header">
                 <div><h2 id="table-title"><Table2 size={19} aria-hidden /> Résultats détaillés</h2><p>{dataset} <ArrowRight size={12} aria-hidden /> {view.label}</p></div>
