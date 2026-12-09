@@ -29,7 +29,7 @@ function ModelChart({ rows, metric }: { rows: Measurement[]; metric: string }) {
       tooltip: { trigger: "axis", valueFormatter: (value: number) => format(value) },
       xAxis: { type: "value", axisLabel: { formatter: format }, splitLine: { lineStyle: { type: "dashed" } } },
       yAxis: { type: "category", inverse: true, data: rows.map((row) => row.model), axisLabel: { width: 106, overflow: "truncate" } },
-      series: [{ type: "bar", name: metricLabels[metric], data: rows.map((row) => row.value), itemStyle: { color: "#24544c" }, barMaxWidth: 36 }],
+      series: [{ type: "bar", name: metricLabels[metric], data: rows.map((row) => row.value), itemStyle: { color: "#BD2854" }, barMaxWidth: 36 }],
     })
     const observer = new ResizeObserver(() => chart.resize())
     observer.observe(host)
@@ -59,7 +59,7 @@ function CompareEvaluation({ rows }: { rows: Measurement[] }) {
       <fieldset className="flex flex-wrap gap-x-5 gap-y-2 px-5 pb-3">
         <legend className="pb-2 text-sm font-semibold">Modèles</legend>
         {models.map((model) => <label className="flex items-center gap-2 text-sm" key={model}>
-          <input type="checkbox" className="accent-teal-800" checked={!excluded.includes(model)}
+          <input type="checkbox" className="accent-[var(--rose-strong)]" checked={!excluded.includes(model)}
             onChange={(event) => {
               const checked = event.target.checked
               setExcluded((values) => checked ? values.filter((item) => item !== model) : [...values, model])

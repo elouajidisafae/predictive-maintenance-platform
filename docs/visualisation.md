@@ -82,7 +82,7 @@ docker compose run --rm --volume $mount spark /opt/spark/bin/spark-submit `
 if ($LASTEXITCODE -ne 0) { throw 'L’export Spark a échoué.' }
 ```
 
-Pour un premier essai, utiliser simplement `--dataset FD001`. Le job produit deux CSV locaux par jeu, par exemple `FD001-train.csv` et `FD001-test.csv`. Il ne fait que lire les tables Hive préparées. Les exports sous `data/visualisation` sont ignorés par Git. FastAPI les lit à chaque sélection. L’API et Vite se lancent ensuite avec les commandes de la première livraison.
+La commande ci-dessus rend les quatre sous-ensembles disponibles dans **Historique moteur** et dans la simulation. Pour un premier essai limité à FD001, utiliser simplement `--dataset FD001`. Le job produit deux CSV locaux par jeu, par exemple `FD001-train.csv` et `FD001-test.csv`. Il ne fait que lire les tables Hive préparées. Les exports sous `data/visualisation` sont ignorés par Git. FastAPI les lit à chaque sélection. L’API et Vite se lancent ensuite avec les commandes de la première livraison.
 
 ### Vérifier le module
 
@@ -95,7 +95,7 @@ Cette livraison présente les valeurs historiques. Les prédictions de RUL et de
 
 ## Simulation historique
 
-Dans **Historique moteur**, sélectionner un moteur et un capteur après l’export Hive. **Play** avance d’un cycle observé toutes les 500 ms. **Pause** conserve le cycle courant. **Reset** arrête la lecture et remet le curseur au premier cycle. Le déplacement manuel du curseur met la lecture en pause. L’application s’arrête au dernier cycle observé et recommence au premier cycle lorsqu’on change de trajectoire ou de capteur.
+Dans **Historique moteur**, sélectionner un moteur et un capteur après l’export Hive. **Play** avance d’un cycle observé toutes les 500 ms. **Pause** conserve le cycle courant. **Reset** arrête la lecture et remet le curseur au premier cycle. Le déplacement manuel du curseur met la lecture en pause. La courbe rose foncé avance jusqu’au cycle courant, marqué par un point. La trajectoire complète reste visible en rose clair, avec la même échelle pendant la lecture. La barre sous le graphique indique le nombre de cycles parcourus. L’application s’arrête au dernier cycle observé et recommence au premier cycle lorsqu’on change de trajectoire ou de capteur.
 
 Pour vérifier la simulation, lancer Play et observer le changement de cycle et de valeur, puis mettre en pause. Vérifier que le cycle reste fixe. Reprendre jusqu’au dernier cycle, vérifier l’arrêt automatique, puis utiliser Reset. L’intervalle de lecture règle la vitesse de la démonstration. Il ne représente pas le temps réel entre deux cycles NASA.
 

@@ -42,7 +42,7 @@ export type Result = {
   summaries: (Observation & { repetitions: number })[]
 }
 export const labels: Record<string, string> = { avro: "Avro", orc: "ORC", parquet: "Parquet", hbase: "HBase" }
-export const colors: Record<string, string> = { avro: "#24544c", orc: "#9cabb0", parquet: "#c04a24", hbase: "#24544c" }
+export const colors: Record<string, string> = { avro: "#5A2A36", orc: "#FF7FA2", parquet: "#C72F59", hbase: "#5A2A36" }
 export const number = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 })
 
 export function formatValue(value: number, metric: Metric) {

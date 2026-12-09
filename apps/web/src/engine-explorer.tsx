@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { init, use } from "echarts/core"
+import { getInstanceByDom, init, use } from "echarts/core"
 import { LineChart } from "echarts/charts"
 import { AriaComponent, GridComponent, TooltipComponent } from "echarts/components"
 import { CanvasRenderer } from "echarts/renderers"
@@ -35,34 +35,68 @@ function useApi<T>(url: string) {
   return { data, error }
 }
 
-function SensorChart({ readings }: { readings: Reading[] }) {
+function SensorChart({ readings, index }: { readings: Reading[]; index: number }) {
   const element = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!element.current) return
-    const chart = init(element.current)
+    const host = element.current
+    if (!host) return
+    const chart = init(host)
     chart.setOption({
+      animation: false,
       aria: { enabled: true },
       grid: { left: 72, right: 36, top: 28, bottom: 48 },
       tooltip: { trigger: "axis", valueFormatter: (value: number) => number.format(value) },
       xAxis: { type: "value", name: "Cycle", nameLocation: "middle", nameGap: 25, min: "dataMin", max: "dataMax", minInterval: 1 },
       yAxis: { type: "value", scale: true, axisLabel: { formatter: (value: number) => number.format(value) } },
       series: [{
-        name: "Mesure",
+        id: "history",
+        name: "Trajectoire complète",
         type: "line",
         data: readings.map(({ cycle, value }) => [cycle, value]),
-        showSymbol: readings.length === 1,
-        lineStyle: { color: "#24544c", width: 2 },
-        itemStyle: { color: "#24544c" },
+        showSymbol: false,
+        silent: true,
+        tooltip: { show: false },
+        lineStyle: { color: "#FFC1D1", width: 3 },
+        itemStyle: { color: "#FFC1D1" },
+      }, {
+        id: "progress",
+        name: "Cycles parcourus",
+        type: "line",
+        showSymbol: false,
+        lineStyle: { color: "#BD2854", width: 3 },
+        itemStyle: { color: "#BD2854" },
+        z: 3,
+      }, {
+        id: "cursor",
+        name: "Cycle courant",
+        type: "line",
+        showSymbol: true,
+        symbol: "circle",
+        symbolSize: 11,
+        itemStyle: { color: "#FF567D", borderColor: "#5A2A36", borderWidth: 2 },
+        z: 4,
       }],
     })
     const observer = new ResizeObserver(() => chart.resize())
-    observer.observe(element.current)
+    observer.observe(host)
     return () => {
       observer.disconnect()
       chart.dispose()
     }
   }, [readings])
-  return <div ref={element} className="h-80 w-full" aria-label="Courbe des mesures par cycle" />
+
+  useEffect(() => {
+    if (!element.current) return
+    const current = readings[index]
+    getInstanceByDom(element.current)?.setOption({
+      series: [
+        { id: "progress", data: readings.slice(0, index + 1).map(({ cycle, value }) => [cycle, value]) },
+        { id: "cursor", data: [[current.cycle, current.value]] },
+      ],
+    })
+  }, [readings, index])
+
+  return <div ref={element} className="h-80 w-full" aria-label={`Courbe des mesures — cycle courant ${readings[index].cycle}`} />
 }
 
 function History({ url, sensor }: { url: string; sensor: string }) {
@@ -94,7 +128,11 @@ function History({ url, sensor }: { url: string; sensor: string }) {
       </div>
       <section className="panel" aria-labelledby="sensor-chart-title">
         <div className="panel-header"><div><h2 id="sensor-chart-title">Capteur {sensor.split("_")[1]}</h2><p>Évolution de la valeur observée</p></div></div>
-        <SensorChart readings={data} />
+        <SensorChart readings={data} index={index} />
+        <label className="flex items-center gap-3 px-5 pb-3 text-sm">
+          <progress className="w-full max-w-52 accent-[var(--rose-strong)]" value={index + 1} max={data.length} />
+          {number.format(index + 1)} / {number.format(data.length)} cycles
+        </label>
         <div className="flex flex-wrap gap-2 px-5 pb-3" role="group" aria-label="Lecture de la trajectoire">
           <Button disabled={playing || lastIndex < 1 || index === lastIndex} onClick={() => setPlaying(true)}>
             <Play size={16} aria-hidden /> Play
