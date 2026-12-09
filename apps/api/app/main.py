@@ -7,6 +7,9 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from .engines import SENSORS, Cycle, Split, list_engines, read_sensor
+from .model_results import ModelMetric, Target, read_model_metrics
+
 
 class Study(str, Enum):
     stockage = "stockage"
@@ -110,3 +113,18 @@ def get_benchmark(study: Study, dataset: Dataset) -> Result:
 @app.get("/api/benchmarks/{study}/{dataset}/csv")
 def download_benchmark(study: Study, dataset: Dataset) -> FileResponse:
     return FileResponse(csv_path(study, dataset), media_type="text/csv", filename=f"{study.value}-{dataset.value}.csv")
+
+
+@app.get("/api/engines/{dataset}/{split}")
+def get_engines(dataset: Dataset, split: Split) -> dict[str, list[int] | tuple[str, ...]]:
+    return {"engines": list_engines(dataset.value, split), "sensors": SENSORS}
+
+
+@app.get("/api/engines/{dataset}/{split}/{engine_id}/{sensor}")
+def get_sensor_history(dataset: Dataset, split: Split, engine_id: int, sensor: str) -> list[Cycle]:
+    return read_sensor(dataset.value, split, engine_id, sensor)
+
+
+@app.get("/api/models/{dataset}/{target}")
+def get_model_metrics(dataset: Dataset, target: Target) -> list[ModelMetric]:
+    return read_model_metrics(dataset.value, target)

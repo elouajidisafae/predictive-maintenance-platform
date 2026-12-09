@@ -59,3 +59,69 @@ Ouvrir l’URL indiquée par Vite, généralement `http://localhost:5173`. Vite 
 3. Sélectionner **Scalabilité**. Le tableau doit compter 18 répétitions. Le graphique doit présenter trois volumes et deux séries. Pour FD004, les volumes sont de 61 249, 122 498 et 244 996 lignes.
 4. Exporter le CSV sélectionné et vérifier son en-tête et son nombre de mesures.
 5. Depuis `apps/web`, exécuter `npm run build` pour vérifier TypeScript et produire le dossier de distribution.
+
+## Deuxième livraison — Engine Explorer historique
+
+Le module affiche les mesures d’un moteur par cycle. La sélection comprend le sous-ensemble FD001 à FD004, le groupe d’entraînement ou de test, le moteur et l’un des 21 capteurs. Le graphique montre la trajectoire complète et le curseur donne la valeur observée au cycle choisi. Le même identifiant dans deux jeux ou groupes désigne deux trajectoires indépendantes.
+
+### Exporter les historiques depuis Hive
+
+Depuis PowerShell à la racine du dépôt, démarrer le métastore et exporter les tables Parquet préparées avec le conteneur Spark du projet.
+
+```powershell
+docker compose up -d --wait --wait-timeout 300 hive-metastore
+if ($LASTEXITCODE -ne 0) { throw 'Le métastore Hive ne répond pas.' }
+
+$outputDir = New-Item -ItemType Directory -Force -Path .\data\visualisation
+$mount = "$($outputDir.FullName):/opt/engine-history"
+
+docker compose run --rm --volume $mount spark /opt/spark/bin/spark-submit `
+    --master 'local[2]' --driver-memory 1g `
+    /opt/project/scripts/visualisation/export_engine_history.py `
+    --dataset FD001 FD002 FD003 FD004 --output-dir /opt/engine-history
+if ($LASTEXITCODE -ne 0) { throw 'L’export Spark a échoué.' }
+```
+
+Pour un premier essai, utiliser simplement `--dataset FD001`. Le job produit deux CSV locaux par jeu, par exemple `FD001-train.csv` et `FD001-test.csv`. Il ne fait que lire les tables Hive préparées. Les exports sous `data/visualisation` sont ignorés par Git. FastAPI les lit à chaque sélection. L’API et Vite se lancent ensuite avec les commandes de la première livraison.
+
+### Vérifier le module
+
+- L’export FD001 doit annoncer 20 631 lignes d’entraînement et 13 096 lignes de test.
+- Choisir **Historique moteur**, **FD001**, puis **Entraînement** et **Test** à tour de rôle. Chaque groupe doit proposer 100 moteurs.
+- Sur un moteur, changer de capteur et déplacer le curseur jusqu’au dernier cycle affiché. La valeur doit correspondre à la colonne du capteur et au cycle dans le CSV exporté.
+- Si un jeu n’a pas encore été exporté, l’interface indique que l’historique est indisponible. Le Benchmark Explorer reste utilisable avec ses propres CSV.
+
+Cette livraison présente les valeurs historiques. Les prédictions de RUL et de risque seront intégrées à partir des sorties ML validées.
+
+## Simulation historique
+
+Dans **Historique moteur**, sélectionner un moteur et un capteur après l’export Hive. **Play** avance d’un cycle observé toutes les 500 ms. **Pause** conserve le cycle courant. **Reset** arrête la lecture et remet le curseur au premier cycle. Le déplacement manuel du curseur met la lecture en pause. L’application s’arrête au dernier cycle observé et recommence au premier cycle lorsqu’on change de trajectoire ou de capteur.
+
+Pour vérifier la simulation, lancer Play et observer le changement de cycle et de valeur, puis mettre en pause. Vérifier que le cycle reste fixe. Reprendre jusqu’au dernier cycle, vérifier l’arrêt automatique, puis utiliser Reset. L’intervalle de lecture règle la vitesse de la démonstration. Il ne représente pas le temps réel entre deux cycles NASA.
+
+## Comparaison des modèles Spark ML
+
+La page **Modèles ML** ne réalise ni l’entraînement ni l’évaluation. Elle lit les métriques déjà calculées par Spark ML. Sans export disponible pour la sélection, elle affiche « Résultats ML en attente ».
+
+### Préparer l’export
+
+Exporter les métriques agrégées de la table Hive vers `data/visualisation/model-metrics.csv` après l’évaluation. Le dossier est ignoré par Git. Utiliser UTF-8, la virgule comme séparateur de colonnes et le point comme séparateur décimal. L’en-tête attendu est le suivant.
+
+```csv
+dataset,target,evaluation,model,metric,value
+```
+
+| Colonne | Valeur attendue |
+|---|---|
+| `dataset` | FD001, FD002, FD003 ou FD004 |
+| `target` | `rul` pour la régression ou `panne_proche` pour la classification |
+| `evaluation` | Identifiant du protocole commun aux modèles, par exemple `test-final-v1` |
+| `model` | Nom du modèle ou de sa variante, identique pour toutes ses métriques |
+| `metric` | Pour `rul`, `rmse`, `mae` ou `r2`. Pour `panne_proche`, `f1`, `precision`, `recall` ou `auc`. |
+| `value` | Mesure numérique finie issue de l’évaluation |
+
+L’export contient une ligne par combinaison jeu, cible, évaluation, modèle et métrique. Pour partager un identifiant d’évaluation, les modèles doivent utiliser les mêmes moteurs, la même cible et le même protocole de calcul. Documenter la population évaluée, l’horizon de panne et la définition des métriques de classification. Affecter un autre identifiant si le découpage, l’horizon ou le protocole change. RMSE et MAE sont exprimées en cycles.
+
+### Vérifier dans React
+
+Avec l’API et Vite démarrés, ouvrir **Modèles ML**. Choisir le jeu, la cible puis l’évaluation. Vérifier que plusieurs modèles apparaissent dans le tableau et que décocher un modèle le retire du graphique. Changer de métrique pour contrôler les unités et comparer quelques valeurs avec le CSV d’origine. Une métrique absente pour un modèle apparaît sous la forme d’un tiret dans le tableau. Les prédictions moteur par moteur pourront être ajoutées après l’export correspondant.

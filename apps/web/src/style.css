@@ -50,3 +50,8 @@ tbody th { font-weight: 650; }
   .stats { grid-template-columns: 1fr; gap: 6px; }
   .stats > div { display: flex; align-items: center; justify-content: space-between; padding-block: 8px; }
 }
+
+.engine-filters { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.panel.engine-filters { padding: 14px 19px; }
+.cycle-range { padding: 0 19px 18px; }
+.cycle-range input { max-width: 34rem; accent-color: #24544c; }

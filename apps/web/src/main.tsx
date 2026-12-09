@@ -1,9 +1,11 @@
 import { StrictMode, useEffect, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { Activity, ArrowRight, ChartNoAxesCombined, Database, Download, Gauge, Layers3, Table2 } from "lucide-react"
+import { Activity, ArrowRight, ChartNoAxesCombined, Database, Download, Gauge, Layers3, Scale, Table2, Waves } from "lucide-react"
 import { Button } from "./components/ui/button"
 import { BenchmarkChart } from "./benchmark-chart"
 import { datasets, formatValue, labels, metrics, number, studies, type Dataset, type Metric, type Result, type Study } from "./benchmarks"
+import { EngineExplorer } from "./engine-explorer"
+import { ModelComparator } from "./model-comparator"
 import "./style.css"
 
 const navigation = [
@@ -13,6 +15,7 @@ const navigation = [
 ] as const
 
 function App() {
+  const [active, setActive] = useState<"benchmarks" | "engines" | "models">("benchmarks")
   const [study, setStudy] = useState<Study>("stockage")
   const [dataset, setDataset] = useState<Dataset>("FD001")
   const [metric, setMetric] = useState<Metric>("bytes")
@@ -38,6 +41,7 @@ function App() {
   }, [source])
 
   function chooseStudy(next: Study) {
+    setActive("benchmarks")
     if (next === study) return
     setResult(undefined)
     setError("")
@@ -53,16 +57,22 @@ function App() {
           <span className="brand-icon"><Activity aria-hidden size={22} /></span>
           <div><strong>Maintenance</strong><span>prédictive</span></div>
         </div>
-        <nav aria-label="Études Big Data" className="nav">
+        <nav aria-label="Explorateurs" className="nav">
           {navigation.map(({ key, icon: Icon }) => (
-            <button key={key} aria-current={study === key ? "page" : undefined} onClick={() => chooseStudy(key)}>
+            <button key={key} aria-current={active === "benchmarks" && study === key ? "page" : undefined} onClick={() => chooseStudy(key)}>
               <Icon size={18} aria-hidden /> {studies[key].label}
             </button>
           ))}
+          <button aria-current={active === "engines" ? "page" : undefined} onClick={() => setActive("engines")}>
+            <Waves size={18} aria-hidden /> Historique moteur
+          </button>
+          <button aria-current={active === "models" ? "page" : undefined} onClick={() => setActive("models")}>
+            <Scale size={18} aria-hidden /> Modèles ML
+          </button>
         </nav>
         <div className="source-label"><Layers3 size={16} aria-hidden /> NASA C-MAPSS</div>
       </aside>
-      <main>
+      {active === "engines" ? <EngineExplorer /> : active === "models" ? <ModelComparator /> : <main>
         <header className="topbar">
           <span>Benchmark Explorer <span aria-hidden className="crumb">/</span> {view.label}</span>
           {result && <Button asChild variant="outline" className="whitespace-nowrap"><a href={`${source}/csv`}><Download size={16} aria-hidden /> Exporter le CSV</a></Button>}
@@ -131,7 +141,7 @@ function App() {
             </section>
           </>}
         </div>
-      </main>
+      </main>}
     </div>
   )
 }
