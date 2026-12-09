@@ -136,3 +136,10 @@ exit
 ```
 
 La lecture doit afficher `maintenance-hbase-ok`. Le script supprime ensuite sa table temporaire. En cas d’échec du démarrage, consulter `docker compose logs --tail 100 zookeeper hbase`.
+
+
+### Validation sous Windows
+
+ZooKeeper et HBase ont démarré avec l’état `healthy`. La commande `get` de la table temporaire a renvoyé `maintenance-hbase-ok`.
+
+Deux erreurs ont été corrigées pendant les essais. Le code de sortie 127 avec `bash\r` venait des fins de ligne Windows dans `start.sh`. Git conserve désormais les fins de ligne LF pour les scripts Bash. Le code de sortie 1 venait de l’absence de `hbase-webapps/rest` dans l’image. Le Dockerfile extrait désormais l’archive HBase complète après vérification de son empreinte SHA-512.

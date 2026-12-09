@@ -154,7 +154,7 @@ Suivre le [protocole de stockage](07_benchmark_stockage.md) pour chaque table d�
 
 ## 8. Vérifier HBase et ZooKeeper
 
-Suivre le [tutoriel d’infrastructure](03_infrastructure.md#hbase-et-zookeeper). Relever l’état des deux services et vérifier que la table temporaire renvoie `maintenance-hbase-ok`. ZooKeeper a déjà atteint l’état `healthy` lors d’un essai. Le manque d’espace disque pendant les essais Docker a empêché la validation complète de HBase.
+Suivre le [tutoriel d’infrastructure](03_infrastructure.md#hbase-et-zookeeper). Relever l’état des deux services et vérifier que la table temporaire renvoie `maintenance-hbase-ok`. Sur Windows, ZooKeeper et HBase ont atteint l’état `healthy`. Le test a créé une table temporaire, écrit la valeur `maintenance-hbase-ok`, relu cette valeur et supprimé la table. Les deux incidents de démarrage et leurs corrections sont documentés dans le tutoriel d’infrastructure.
 
 ## 9. Comparer les accès et mesurer la scalabilité
 
@@ -162,8 +162,10 @@ Suivre le [tutoriel Parquet–HBase](09_benchmark_acces.md). Exécuter d’abord
 
 ## Bilan des parties 1 à 3
 
-| Partie | Acquis | À terminer |
-|---|---|---|
-| 1. Infrastructure | Docker Compose, PostgreSQL, HDFS, Hive et Spark vérifiés sur Windows. ZooKeeper a atteint l’état `healthy` dans l’environnement de validation. | Vérifier le démarrage des deux services sur Windows, puis l’écriture et la relecture HBase avec le script de test. |
-| 2. Ingestion et préparation | Les quatre sous-ensembles ont été traités. Les trois types de tables sont documentés avec leurs volumes. | Aucun traitement supplémentaire identifié pour cette partie. |
-| 3. Benchmarks Big Data | Avro, ORC et Parquet exécutés sur FD001 à FD004. Les 27 mesures disponibles sont structurées. | Ajouter le CSV FD004. Exécuter puis archiver les benchmarks Parquet–HBase et de scalabilité. |
+| Partie | Validation |
+|---|---|
+| 1. Infrastructure | Docker Compose, PostgreSQL, HDFS, Hive et Spark vérifiés sur Windows. ZooKeeper et HBase opérationnels. Lecture de la valeur de test HBase confirmée. |
+| 2. Ingestion et préparation | FD001 à FD004 validés, convertis et copiés dans HDFS. Les tables Hive brutes et les tables Parquet préparées couvrent `train`, `test` et `rul` pour chaque jeu. |
+| 3. Benchmarks Big Data | 12 CSV et 132 mesures archivés pour FD001 à FD004. Le dossier contient 36 mesures de stockage, 24 mesures d’accès et 72 mesures de scalabilité. |
+
+Les [résultats](resultats-benchmarks/README.md) donnent les médianes et la provenance des mesures. Parquet occupe le moins d’espace sur les quatre sous-ensembles dans le benchmark de stockage. HBase obtient les latences médianes les plus courtes pour la lecture d’un cycle et de l’historique d’un moteur dans les essais d’accès ciblé.

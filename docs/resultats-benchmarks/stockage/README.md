@@ -13,19 +13,22 @@ Voici les médianes des trois répétitions sur les fichiers NASA. Les temps son
 | FD003 | Avro | 2 114 243 | 426,930 | 511,201 | 575,802 |
 | FD003 | ORC | 1 343 924 | 721,596 | 366,579 | 454,033 |
 | FD003 | Parquet | 692 151 | 675,855 | 422,714 | 487,627 |
+| FD004 | Avro | 5 968 068 | 909,718 | 600,813 | 796,584 |
+| FD004 | ORC | 4 469 070 | 776,685 | 627,888 | 566,476 |
+| FD004 | Parquet | 2 216 978 | 896,375 | 303,122 | 691,632 |
 
-Parquet a occupé le moins d’espace dans les trois journaux examinés. Le format le plus rapide varie selon le jeu et l’opération. L’exécution de FD004 a été confirmée sur le poste Windows. Ses mesures sont à compléter à partir du CSV de ce poste.
+Parquet a occupé le moins d’espace sur les quatre sous-ensembles. Le format le plus rapide varie selon le jeu et l’opération. Sur FD004, ORC a obtenu les meilleurs temps médians d’écriture et de requête SQL. Parquet a obtenu la meilleure médiane en lecture complète.
 
-Les CSV FD001 à FD003 ont été reconstitués à partir des neuf lignes de mesure de chaque journal PowerShell. Les identifiants ci-dessous permettent de retrouver les CSV produits par Spark sur le poste d’origine.
+Les CSV FD001 à FD003 ont été reconstitués à partir des neuf lignes de mesure de chaque journal PowerShell. Le CSV FD004 reprend les neuf mesures transmises depuis le poste Windows. Les identifiants disponibles ci-dessous permettent de retrouver les CSV produits par Spark sur le poste d’origine.
 
 | Jeu | Mesures | Identifiant HDFS |
 |---|---|---|
 | FD001 | [FD001.csv](FD001.csv) | `e608d781d4034e4590d4c19b69ec6ee8` |
 | FD002 | [FD002.csv](FD002.csv) | `90a917fed55b495b92aa374f5055c036` |
 | FD003 | [FD003.csv](FD003.csv) | `3b7af1c2bfa849038f7712063f73afa8` |
-| FD004 | Export Windows à récupérer | Chemin affiché à la fin du benchmark |
+| FD004 | [FD004.csv](FD004.csv) | Chemin affiché à la fin du benchmark |
 
-Pour récupérer FD004, remplace `<identifiant>` par celui de l’essai FD004. Le compteur doit afficher 9.
+Pour exporter un nouvel essai FD004, remplace `<identifiant>` par celui de l’essai FD004. Le compteur doit afficher 9.
 
 ```powershell
 $results = '/data/benchmarks/cmapss/fd004/<identifiant>/results'
