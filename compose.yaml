@@ -7,7 +7,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "maintenance_admin", "-d", "postgres"]
+      test: [ "CMD", "pg_isready", "-h", "127.0.0.1", "-U", "maintenance_admin", "-d", "postgres" ]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -26,7 +26,7 @@ services:
     volumes:
       - namenode_data:/var/lib/hadoop/namenode
     healthcheck:
-      test: ["CMD", "hdfs", "dfsadmin", "-safemode", "get"]
+      test: [ "CMD", "hdfs", "dfsadmin", "-safemode", "get" ]
       interval: 10s
       timeout: 8s
       retries: 12
@@ -34,14 +34,14 @@ services:
   datanode:
     build: ./docker/hdfs
     image: predictive-maintenance-hdfs:3.4.2
-    command: ["hdfs", "datanode"]
+    command: [ "hdfs", "datanode" ]
     depends_on:
       namenode:
         condition: service_healthy
     volumes:
       - datanode_data:/var/lib/hadoop/datanode
     healthcheck:
-      test: ["CMD-SHELL", "hdfs dfsadmin -report -live | grep -F 'Live datanodes (1)'"]
+      test: [ "CMD-SHELL", "hdfs dfsadmin -report -live | grep -F 'Live datanodes (1)'" ]
       interval: 10s
       timeout: 8s
       retries: 12
@@ -74,7 +74,7 @@ services:
         fi
         exec hive --service metastore
     healthcheck:
-      test: ["CMD", "bash", "-ec", "echo > /dev/tcp/127.0.0.1/9083"]
+      test: [ "CMD", "bash", "-ec", "echo > /dev/tcp/127.0.0.1/9083" ]
       interval: 10s
       timeout: 5s
       retries: 24
@@ -100,19 +100,19 @@ services:
       - --hiveconf
       - hive.notification.event.poll.interval=0s
     healthcheck:
-      test: ["CMD", "beeline", "-u", "jdbc:hive2://127.0.0.1:10000/default", "-n", "hive", "-e", "SELECT 1"]
+      test: [ "CMD", "beeline", "-u", "jdbc:hive2://127.0.0.1:10000/default", "-n", "hive", "-e", "SELECT 1" ]
       interval: 15s
       timeout: 15s
       retries: 20
 
   zookeeper:
     image: zookeeper:3.9.4
-    profiles: [hbase]
+    profiles: [ hbase ]
     volumes:
       - zookeeper_data:/data
       - zookeeper_log:/datalog
     healthcheck:
-      test: ["CMD", "zkServer.sh", "status"]
+      test: [ "CMD", "zkServer.sh", "status" ]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -120,7 +120,7 @@ services:
   hbase:
     build: ./docker/hbase
     hostname: hbase
-    profiles: [hbase]
+    profiles: [ hbase ]
     environment:
       HADOOP_USER_NAME: hadoop
     depends_on:
@@ -143,24 +143,19 @@ services:
       additional_contexts:
         hive-client: service:hive-metastore
     image: predictive-maintenance-spark:4.0.1
-    profiles: [spark]
+    profiles: [ spark ]
     depends_on:
       datanode:
+        condition: service_healthy
+      hive-metastore:
         condition: service_healthy
     environment:
       SPARK_CONF_DIR: /opt/project/spark-conf
     volumes:
       - ./scripts:/opt/project/scripts:ro
       - ./docker/spark/conf:/opt/project/spark-conf:ro
-    command:
-      - /opt/spark/bin/spark-submit
-      - --master
-      - local[2]
-      - --driver-memory
-      - 1g
-      - /opt/project/scripts/03_infrastructure/check_hdfs.py
-      - hdfs://namenode:8020/warehouse/tablespace/external/hive/maintenance_hive_smoke/maintenance-hive-smoke.txt
-      - maintenance-hive-ok
+    entrypoint: [ "/bin/bash", "-lc" ]
+    command: [ "sleep infinity" ]
 
 volumes:
   postgres_data:
