@@ -247,25 +247,34 @@ def check_targets(train_targets, test_targets, raw_train, raw_rul, engine_cols, 
 
 
 def add_temporal_features(frame, engine_cols, window_size):
-    """Compute causal rolling statistics and 1-step delta for all 21 sensors.
+    """Compute causal rolling statistics, range, trend, and 1-step delta for all 21 sensors.
 
     At cycle 1 (or when history is shorter than window_size), rolling stats use
-    available cycles and undefined stddev_samp / lag-1 delta are set to 0.0.
+    available cycles and undefined stddev_samp / trend / lag-1 delta are set to 0.0.
     """
     order_window = Window.partitionBy(*engine_cols).orderBy("cycle")
     rolling_window = order_window.rowsBetween(-(window_size - 1), 0)
+    cycle_col = F.col("cycle").cast("double")
+    var_cycle = F.var_pop(cycle_col).over(rolling_window)
 
     feature_exprs = []
     for sensor in SENSOR_COLUMNS:
         col = F.col(sensor)
+        roll_min = F.min(col).over(rolling_window)
+        roll_max = F.max(col).over(rolling_window)
+        cov_sensor_cycle = F.covar_pop(col, cycle_col).over(rolling_window)
         feature_exprs.extend(
             [
                 F.avg(col).over(rolling_window).alias(f"{sensor}_roll_mean_{window_size}"),
-                F.min(col).over(rolling_window).alias(f"{sensor}_roll_min_{window_size}"),
-                F.max(col).over(rolling_window).alias(f"{sensor}_roll_max_{window_size}"),
+                roll_min.alias(f"{sensor}_roll_min_{window_size}"),
+                roll_max.alias(f"{sensor}_roll_max_{window_size}"),
                 F.coalesce(F.stddev_samp(col).over(rolling_window), F.lit(0.0)).alias(
                     f"{sensor}_roll_std_{window_size}"
                 ),
+                (roll_max - roll_min).alias(f"{sensor}_roll_range_{window_size}"),
+                F.when(var_cycle > 0.0, cov_sensor_cycle / var_cycle)
+                .otherwise(F.lit(0.0))
+                .alias(f"{sensor}_roll_trend_{window_size}"),
                 F.coalesce(col - F.lag(col, 1).over(order_window), F.lit(0.0)).alias(
                     f"{sensor}_delta_1"
                 ),
@@ -273,6 +282,42 @@ def add_temporal_features(frame, engine_cols, window_size):
         )
 
     return frame.select(*frame.columns, *feature_exprs)
+
+
+def check_rolling_range_trend_math(spark, window_size):
+    """Verify causal Range and Trend calculations on synthetic values [10, 20, 90]."""
+    base_values = {col: 0.0 for col in SETTING_COLUMNS + SENSOR_COLUMNS}
+    rows = []
+    for cycle, value in ((1, 10.0), (2, 20.0), (3, 90.0)):
+        row = {"engine_id": 1, "cycle": cycle, **base_values, "sensor_1": value}
+        rows.append(row)
+
+    sample_df = spark.createDataFrame(rows)
+    result = (
+        add_temporal_features(sample_df, ("engine_id",), window_size)
+        .orderBy("cycle")
+        .select(
+            "cycle",
+            f"sensor_1_roll_range_{window_size}",
+            f"sensor_1_roll_trend_{window_size}",
+        )
+        .collect()
+    )
+    expected_ranges = (0.0, 10.0, 80.0)
+    expected_trends = (0.0, 10.0, 40.0)
+    for row, exp_range, exp_trend in zip(result, expected_ranges, expected_trends):
+        got_range = row[f"sensor_1_roll_range_{window_size}"]
+        got_trend = row[f"sensor_1_roll_trend_{window_size}"]
+        if abs(got_range - exp_range) > 1e-9 or abs(got_trend - exp_trend) > 1e-9:
+            raise ValueError(
+                f"Numerical Range/Trend self-test failed at cycle {row.cycle}: "
+                f"got range={got_range}, trend={got_trend}; "
+                f"expected range={exp_range}, trend={exp_trend}"
+            )
+    print(
+        "Numerical Range/Trend self-test passed "
+        "(values 10, 20, 90 -> Range=0, 10, 80 | Trend=0, 10, 40)."
+    )
 
 
 def invalid_feature_counts(frame):
@@ -323,7 +368,9 @@ def check_features(
         if invalid:
             raise ValueError(f"{label}: invalid values detected: {invalid}")
 
-    added_count = len(SENSOR_COLUMNS) * 5
+    check_rolling_range_trend_math(train_features.sparkSession, window_size)
+
+    added_count = len(SENSOR_COLUMNS) * 7
     print(
         f"=== Temporal Features Summary (window={window_size}, added={added_count}, "
         f"total_cols={len(train_features.columns)}) ==="
@@ -338,6 +385,8 @@ def check_features(
         "sensor_2",
         f"sensor_2_roll_mean_{window_size}",
         f"sensor_2_roll_std_{window_size}",
+        f"sensor_2_roll_range_{window_size}",
+        f"sensor_2_roll_trend_{window_size}",
         "sensor_2_delta_1",
         "rul",
         "failure_risk",
@@ -389,7 +438,7 @@ def check_no_leakage(train_features, test_features, engine_cols, dataset_arg):
     feature_cols = [
         col for col in train_features.columns if col not in id_cols and col not in TARGET_COLUMNS
     ]
-    expected_feature_count = len(SETTING_COLUMNS) + len(SENSOR_COLUMNS) * 6
+    expected_feature_count = len(SETTING_COLUMNS) + len(SENSOR_COLUMNS) * 8
     if len(feature_cols) != expected_feature_count:
         raise ValueError(
             f"{dataset_arg}: expected {expected_feature_count} ML feature columns, got {len(feature_cols)}"

@@ -76,11 +76,14 @@ Le mode `--check-features` ajoute le calcul des variables temporelles (toujours 
 * `<sensor>_roll_min_<w>` : minimum glissant.
 * `<sensor>_roll_max_<w>` : maximum glissant.
 * `<sensor>_roll_std_<w>` : écart-type glissant (`stddev_samp`).
+* `<sensor>_roll_range_<w>` : amplitude glissante (`max - min`).
+* `<sensor>_roll_trend_<w>` : pente d'évolution linéaire du capteur sur la fenêtre (`covar_pop(sensor, cycle) / var_pop(cycle)`).
 * `<sensor>_delta_1` : variation par rapport au cycle précédent (`sensor - lag(sensor, 1)`).
 
 ### Règles au début d'une trajectoire et sur `test`
 
-* **Début de trajectoire (`cycle < w`) :** la fenêtre utilise uniquement les cycles disponibles depuis le cycle `1`. Au cycle `1`, `stddev_samp` et `lag(..., 1)` étant indéfinis (`NULL`), ils sont explicitement remplacés par `0.0` afin de garantir l'absence de valeurs nulles pour Spark ML.
+* **Début de trajectoire (`cycle < w`) :** la fenêtre utilise uniquement les cycles disponibles depuis le cycle `1`. Au cycle `1`, `stddev_samp`, `roll_trend` (`var_pop(cycle) = 0`) et `lag(..., 1)` étant indéfinis, ils sont explicitement fixés à `0.0` (`roll_range` vaut également `0.0`) afin de garantir l'absence de valeurs nulles pour Spark ML.
+* **Test numérique intégré (`check_rolling_range_trend_math`) :** vérifie sur la série `[10, 20, 90]` que `Range = [0, 10, 80]` et `Trend = [0, 10, 40]`.
 * **Jeu de test (`test`) :** les fenêtres glissantes sont calculées sur **tout l'historique disponible** de chaque moteur **avant** de filtrer sur le dernier cycle observé et de joindre `<dataset>_rul`.
 
 ### Exécution sur Windows (PowerShell)
@@ -91,9 +94,9 @@ docker compose run --rm spark /opt/spark/bin/spark-submit --master 'local[2]' --
 
 ### Résultat attendu (`FD001`, `--window 5`)
 
-* `FD001_train_features` : `20631` lignes, `133` colonnes ($26$ colonnes préparées + $2$ cibles + $105$ variables temporelles), `0` valeur `NULL` / `NaN` / `Inf`.
-* `FD001_test_features` : `100` lignes, `133` colonnes, `0` valeur `NULL` / `NaN` / `Inf`.
-* Affichage d'un aperçu des 6 premiers cycles du moteur `1` (`sensor_2`, moyenne glissante, écart-type, delta, `rul`, `failure_risk`) et du message final : `FD001 temporal features check passed.`.
+* `FD001_train_features` : `20631` lignes, `175` colonnes ($26$ colonnes préparées + $2$ cibles + $147$ variables temporelles), `0` valeur `NULL` / `NaN` / `Inf`.
+* `FD001_test_features` : `100` lignes, `175` colonnes, `0` valeur `NULL` / `NaN` / `Inf`.
+* Affichage d'un aperçu des 6 premiers cycles du moteur `1` (`sensor_2`, moyenne, écart-type, range, trend, delta, `rul`, `failure_risk`) et du message final : `FD001 temporal features check passed.`.
 
 ## 10.4 — Prévention des fuites de données
 
@@ -102,7 +105,7 @@ Le mode `--check-leakage` vérifie (toujours en lecture seule) les garanties ant
 1. **Séparation stricte des rôles de colonnes :**
    * **Identifiants (`ID`) :** `engine_id`, `cycle` (et `dataset` en mode `ALL`), exclus des variables d'entrée du modèle.
    * **Cibles :** `rul` et `failure_risk`, séparées des variables d'entrée du modèle.
-   * **Variables d'entrée ML (`129`) :** les 3 réglages opérationnels, les 21 capteurs bruts et les 105 variables temporelles. La colonne auxiliaire `last_cycle` utilisée pour calculer `rul` est absente des tables finales.
+   * **Variables d'entrée ML (`171`) :** les 3 réglages opérationnels, les 21 capteurs bruts et les 147 variables temporelles. La colonne auxiliaire `last_cycle` utilisée pour calculer `rul` est absente des tables finales.
 2. **Découpage reproductible par moteur (80/20, `seed=42`) :** `split_train_val_by_engine` répartit les moteurs de `train` entre apprentissage (`80%`) et validation (`20%`) de façon déterministe (`seed=42`). Toutes les lignes d'un même moteur restent dans le même groupe (`0` moteur en commun).
 3. **Capteurs constants calculés sur `train` uniquement :** le diagnostic identifie les capteurs bruts (parmi `sensor_1` à `sensor_21`) à variance nulle sur `train` uniquement, sans jamais consulter `test` et sans les supprimer automatiquement. Toute normalisation ou sélection ultérieure devra également être ajustée uniquement sur les moteurs d'entraînement.
 
@@ -114,7 +117,7 @@ docker compose run --rm spark /opt/spark/bin/spark-submit --master 'local[2]' --
 
 ### Résultat attendu (`FD001`)
 
-* `=== Data Leakage Checks ===` : `2` (ou `3` en mode `ALL`) colonnes d'identifiants, `2` colonnes cibles, `129` colonnes d'entrée ML.
+* `=== Data Leakage Checks ===` : `2` (ou `3` en mode `ALL`) colonnes d'identifiants, `2` colonnes cibles, `171` colonnes d'entrée ML.
 * Découpage 80/20 (`seed=42`) : `80` moteurs en `train`, `20` moteurs en `val`, `overlap=0 engines`.
 * Liste des capteurs bruts constants sur `train` (conservés dans les données).
 * Message final : `FD001 anti-leakage check passed.` (code de sortie `0`).
@@ -154,6 +157,6 @@ Le mode `--write-features` enchaîne l'ensemble des contrôles (10.1 à 10.4), v
 
 ### Contrôles après relecture Hive (`FD001`)
 
-* `cmapss_features.fd001_train_features` : `20631` lignes, `100` moteurs avec `rul=0`, `0` valeur `NULL` / `NaN` / `Inf`, `133` colonnes.
-* `cmapss_features.fd001_test_features` : `100` lignes, `100` moteurs distincts avec `rul` valide, `0` valeur `NULL` / `NaN` / `Inf`, `133` colonnes.
+* `cmapss_features.fd001_train_features` : `20631` lignes, `100` moteurs avec `rul=0`, `0` valeur `NULL` / `NaN` / `Inf`, `175` colonnes.
+* `cmapss_features.fd001_test_features` : `100` lignes, `100` moteurs distincts avec `rul` valide, `0` valeur `NULL` / `NaN` / `Inf`, `175` colonnes.
 * Message final : `FD001 feature tables validation passed.` (code de sortie `0`).
