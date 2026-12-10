@@ -169,3 +169,11 @@ Suivre le [tutoriel Parquet–HBase](09_benchmark_acces.md). Exécuter d’abord
 | 3. Benchmarks Big Data | 12 CSV et 132 mesures archivés pour FD001 à FD004. Le dossier contient 36 mesures de stockage, 24 mesures d’accès et 72 mesures de scalabilité. |
 
 Les [résultats](resultats-benchmarks/README.md) donnent les médianes et la provenance des mesures. Parquet occupe le moins d’espace sur les quatre sous-ensembles dans le benchmark de stockage. HBase obtient les latences médianes les plus courtes pour la lecture d’un cycle et de l’historique d’un moteur dans les essais d’accès ciblé.
+
+## 10. Construire les variables et les cibles des modèles
+
+Suivre le [tutoriel du feature engineering](10_feature_engineering.md) dans l’ordre. Sur un jeu, le contrôle attend 147 variables temporelles ajoutées, 175 colonnes dans les tables de sortie et 171 variables d’entrée des modèles. Capturer le test numérique de Range et Trend, le bilan des cibles et la relecture des tables Hive.
+
+## Préparer les sorties de régression et de classification
+
+Le [contrat commun Spark ML](11_contrat_resultats_ml.md) donne les conventions et les commandes pour préparer les tables Hive et PostgreSQL.
