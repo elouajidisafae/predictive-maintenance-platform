@@ -3,6 +3,7 @@
 import argparse
 import re
 import sys
+from hashlib import sha256
 from pathlib import Path
 from time import perf_counter
 
@@ -55,6 +56,14 @@ def validate_classes(frame, split_name):
         raise ValueError(f"{split_name}: expected labels 0 and 1, got {labels!r}")
 
 
+def split_signature(frame):
+    rows = frame.select("engine_id", "cycle", LABEL).orderBy("engine_id", "cycle", LABEL)
+    digest = sha256()
+    for engine_id, cycle, label in rows.toLocalIterator():
+        digest.update(f"{engine_id},{cycle},{label}\n".encode("ascii"))
+    return digest.hexdigest()
+
+
 def evaluate(predictions):
     counts = {
         (int(row[LABEL]), int(row.prediction)): row["count"]
@@ -91,7 +100,11 @@ def run(spark, args):
     print(f"Model: {args.model}")
     print(f"Source table: {table}")
     frame = spark.table(table)
-    inputs = feature_columns(args.window)
+    inputs = (
+        [*SETTING_COLUMNS, *SENSOR_COLUMNS]
+        if args.feature_set == "raw"
+        else feature_columns(args.window)
+    )
     required = ["engine_id", "cycle", LABEL, *inputs]
     missing = sorted(set(required) - set(frame.columns))
     if missing:
@@ -104,6 +117,9 @@ def run(spark, args):
         raise ValueError("An engine is shared between training and validation")
     validate_classes(train, "training")
     validate_classes(validation, "validation")
+    print(f"Feature set: {args.feature_set}")
+    print(f"Training SHA-256: {split_signature(train)}")
+    print(f"Validation SHA-256: {split_signature(validation)}")
 
     assembler = VectorAssembler(inputCols=inputs, outputCol="features")
     train_vectors = assembler.transform(train).select(LABEL, "features").cache()
@@ -138,6 +154,8 @@ def main():
     parser.add_argument("--dataset", type=str.upper, choices=tuple(DATASETS), default="FD001")
     parser.add_argument("--feature-tag", default="w5_h30")
     parser.add_argument("--window", type=int, default=DEFAULT_WINDOW)
+    parser.add_argument("--feature-set", choices=("raw", "temporal"), default="temporal",
+                        help="Use raw settings and sensors only, or also include temporal features.")
     parser.add_argument("--model", choices=MODELS, default="logistic_regression")
     parser.add_argument("--seed", type=int, default=DEFAULT_SPLIT_SEED)
     args = parser.parse_args()

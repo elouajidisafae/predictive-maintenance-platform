@@ -55,3 +55,34 @@ foreach ($model in 'logistic_regression', 'decision_tree', 'random_forest', 'gbt
 ```
 
 Pour chaque modèle, vérifier que le journal affiche 80 moteurs d’apprentissage, 20 moteurs de validation et 4 289 prédictions. Comparer le F1, le rappel, les faux négatifs et la ROC AUC de la classe positive, ainsi que les temps d’exécution. Ces paramètres sont les points de départ pour une prochaine étape d’optimisation.
+
+## Mesurer l’apport des variables temporelles sur FD001 à FD004
+
+Les deux variantes lisent la même table Hive `cmapss_features.fd001_w5_h30_train_features` et utilisent la même cible `failure_risk` (RUL ≤ 30 cycles). L’option `--feature-set raw` sélectionne uniquement les 3 réglages opérationnels et les 21 capteurs. L’option `--feature-set temporal` ajoute les 147 variables temporelles et reste la valeur par défaut. Pour chaque modèle, la graine 42 et les hyperparamètres de référence sont identiques entre les variantes.
+
+Depuis PowerShell, démarrer le métastore, puis lancer les huit essais dans le même conteneur. NumPy est installé dans un répertoire temporaire du conteneur.
+
+```powershell
+docker compose up -d --wait --wait-timeout 300 hive-metastore
+if ($LASTEXITCODE -ne 0) { throw 'Le démarrage de Hive a échoué.' }
+
+$job = 'python3 -m pip install --no-cache-dir --target /tmp/ml-deps numpy==1.26.4; export PYTHONPATH=/tmp/ml-deps:$PYTHONPATH; for model in logistic_regression decision_tree random_forest gbt; do for features in raw temporal; do /opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/train_classifier.py --dataset FD001 --feature-tag w5_h30 --window 5 --model $model --feature-set $features --seed 42; done; done'
+docker compose run --rm spark bash -ec $job
+if ($LASTEXITCODE -ne 0) { throw 'Le comparatif FD001 a échoué.' }
+```
+
+Attendre huit lignes de fin d’essai. Vérifier que chaque mode `raw` affiche 24 entrées et que chaque mode `temporal` en affiche 171. Les huit essais doivent afficher les mêmes effectifs et la même empreinte pour chaque partition (`Training SHA-256` et `Validation SHA-256`). Chaque empreinte repose sur les triplets triés `(engine_id, cycle, failure_risk)`, ce qui contrôle l’identité des observations et de leurs étiquettes. Pour chaque modèle, comparer le F1, le rappel, les faux négatifs et les temps d’entraînement et de prédiction.
+
+### Reproduire le comparatif sur FD002, FD003 et FD004
+
+Avec Hive démarré et les trois tables `cmapss_features.fd00N_w5_h30_train_features` disponibles pour `N = 2, 3, 4`, lancer les jeux l’un après l’autre depuis PowerShell. Réutiliser la variable `$job` du bloc ci-dessus.
+
+```powershell
+foreach ($dataset in 'FD002', 'FD003', 'FD004') {
+    $datasetJob = $job.Replace('--dataset FD001', "--dataset $dataset")
+    docker compose run --rm spark bash -ec $datasetJob
+    if ($LASTEXITCODE -ne 0) { throw "Le comparatif $dataset a échoué." }
+}
+```
+
+Le total attendu est de 24 essais, soit huit par jeu. Vérifier les empreintes et les effectifs à l’intérieur de chaque jeu. Pour chaque couple jeu et modèle, calculer l’écart de F1 et de rappel en soustrayant le score `raw` du score `temporal`, puis relever les temps et les faux négatifs des deux variantes.
