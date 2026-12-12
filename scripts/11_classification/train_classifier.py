@@ -1,6 +1,7 @@
 """Train and evaluate a Spark ML classifier on held-out C-MAPSS training engines."""
 
 import argparse
+from contextlib import contextmanager
 import re
 import sys
 from hashlib import sha256
@@ -10,6 +11,7 @@ from time import perf_counter
 from pyspark.ml.classification import DecisionTreeClassifier, GBTClassifier, LogisticRegression, RandomForestClassifier
 from pyspark.ml.evaluation import BinaryClassificationEvaluator
 from pyspark.ml.feature import VectorAssembler
+from pyspark.ml.functions import vector_to_array
 from pyspark.sql import SparkSession, functions as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "10_feature_engineering"))
@@ -38,16 +40,28 @@ def feature_columns(window_size):
     ]
 
 
-def build_estimator(model_name, seed):
+ESTIMATORS = {
+    "logistic_regression": LogisticRegression,
+    "decision_tree": DecisionTreeClassifier,
+    "random_forest": RandomForestClassifier,
+    "gbt": GBTClassifier,
+}
+BASELINE_PARAMS = {
+    "logistic_regression": {"maxIter": 100, "regParam": 0.0, "elasticNetParam": 0.0},
+    "decision_tree": {"maxDepth": 5, "minInstancesPerNode": 1},
+    "random_forest": {"maxDepth": 5, "numTrees": 20, "featureSubsetStrategy": "auto"},
+    "gbt": {"maxDepth": 5, "maxIter": 20, "stepSize": 0.1},
+}
+THRESHOLD = 0.5
+
+
+def build_estimator(model_name, seed, params=None):
+    options = {**BASELINE_PARAMS[model_name], **(params or {})}
     if model_name == "logistic_regression":
-        return LogisticRegression(labelCol=LABEL, maxIter=100, regParam=0.0, threshold=0.5)
-    if model_name == "decision_tree":
-        return DecisionTreeClassifier(labelCol=LABEL, seed=seed, maxDepth=5)
-    if model_name == "random_forest":
-        return RandomForestClassifier(labelCol=LABEL, seed=seed, maxDepth=5, numTrees=20)
-    if model_name == "gbt":
-        return GBTClassifier(labelCol=LABEL, seed=seed, maxDepth=5, maxIter=20, stepSize=0.1)
-    raise ValueError(f"Unknown classifier: {model_name}")
+        options["threshold"] = THRESHOLD
+    else:
+        options["seed"] = seed
+    return ESTIMATORS[model_name](labelCol=LABEL, **options)
 
 
 def validate_classes(frame, split_name):
@@ -81,23 +95,29 @@ def evaluate(predictions):
     roc_auc = BinaryClassificationEvaluator(
         labelCol=LABEL, rawPredictionCol="rawPrediction", metricName="areaUnderROC"
     ).evaluate(predictions)
+    return {
+        "tn": tn, "fp": fp, "fn": fn, "tp": tp,
+        "majority_accuracy": majority_accuracy, "accuracy": accuracy,
+        "precision": precision, "recall": recall, "f1_score": f1_score, "roc_auc": roc_auc,
+    }
+
+
+def print_metrics(metrics):
+    tn, fp, fn, tp = (metrics[key] for key in ("tn", "fp", "fn", "tp"))
     print("Confusion matrix (rows=actual, columns=predicted; classes 0, 1)")
     print(f"[[{tn}, {fp}], [{fn}, {tp}]]")
     print(f"Missed imminent failures (false negatives): {fn}/{fn + tp}")
-    print(f"Majority-class baseline accuracy: {majority_accuracy:.4f}")
-    for name, value in (
-        ("accuracy", accuracy), ("precision", precision), ("recall", recall),
-        ("f1_score", f1_score), ("roc_auc", roc_auc),
-    ):
-        print(f"{name}: {value:.4f}")
+    print(f"Majority-class baseline accuracy: {metrics['majority_accuracy']:.4f}")
+    for name in ("accuracy", "precision", "recall", "f1_score", "roc_auc"):
+        print(f"{name}: {metrics[name]:.4f}")
 
 
-def run(spark, args):
+@contextmanager
+def prepared_vectors(spark, args):
     prefix = args.dataset.lower()
     if args.feature_tag:
         prefix += f"_{args.feature_tag}"
     table = f"cmapss_features.{prefix}_train_features"
-    print(f"Model: {args.model}")
     print(f"Source table: {table}")
     frame = spark.table(table)
     inputs = (
@@ -118,8 +138,12 @@ def run(spark, args):
     validate_classes(train, "training")
     validate_classes(validation, "validation")
     print(f"Feature set: {args.feature_set}")
-    print(f"Training SHA-256: {split_signature(train)}")
-    print(f"Validation SHA-256: {split_signature(validation)}")
+    signatures = {
+        "train_sha256": split_signature(train),
+        "validation_sha256": split_signature(validation),
+    }
+    print(f"Training SHA-256: {signatures['train_sha256']}")
+    print(f"Validation SHA-256: {signatures['validation_sha256']}")
 
     assembler = VectorAssembler(inputCols=inputs, outputCol="features")
     train_vectors = assembler.transform(train).select(LABEL, "features").cache()
@@ -130,22 +154,49 @@ def run(spark, args):
         print(f"Spark ML inputs: {len(inputs)}")
         print(f"Training: {train_engines} engines, {train_rows} rows")
         print(f"Validation: {validation_engines} engines, {validation_rows} rows (seed={args.seed})")
-        estimator = build_estimator(args.model, args.seed)
-        start = perf_counter()
-        model = estimator.fit(train_vectors)
-        print(f"Train time (s): {perf_counter() - start:.3f}")
-        start = perf_counter()
-        predictions = model.transform(validation_vectors).select(LABEL, "prediction", "rawPrediction").cache()
-        try:
-            if predictions.count() != validation_rows:
-                raise ValueError("Prediction count differs from validation row count")
-            print(f"Validation prediction time (s): {perf_counter() - start:.3f}")
-            evaluate(predictions)
-        finally:
-            predictions.unpersist()
+        yield train_vectors, validation_vectors, {
+            **signatures, "train_rows": train_rows, "validation_rows": validation_rows,
+            "train_engines": train_engines, "validation_engines": validation_engines,
+            "feature_count": len(inputs),
+        }
     finally:
         train_vectors.unpersist()
         validation_vectors.unpersist()
+
+
+def fit_and_evaluate(estimator, train, validation, validation_rows, fixed_threshold=False):
+    start = perf_counter()
+    model = estimator.fit(train)
+    train_time = perf_counter() - start
+
+    start = perf_counter()
+    predictions = model.transform(validation)
+    if fixed_threshold:
+        predictions = predictions.withColumn(
+            "prediction", (vector_to_array("probability")[1] > THRESHOLD).cast("double")
+        )
+    predictions = predictions.select(LABEL, "prediction", "rawPrediction").cache()
+    try:
+        if predictions.count() != validation_rows:
+            raise ValueError("Prediction count differs from validation row count")
+        prediction_time = perf_counter() - start
+        return {
+            **evaluate(predictions), "train_time_sec": train_time,
+            "prediction_time_sec": prediction_time,
+        }
+    finally:
+        predictions.unpersist()
+
+
+def run(spark, args):
+    print(f"Model: {args.model}")
+    with prepared_vectors(spark, args) as (train, validation, metadata):
+        metrics = fit_and_evaluate(
+            build_estimator(args.model, args.seed), train, validation, metadata["validation_rows"]
+        )
+    print(f"Train time (s): {metrics['train_time_sec']:.3f}")
+    print(f"Validation prediction time (s): {metrics['prediction_time_sec']:.3f}")
+    print_metrics(metrics)
     print(f"{args.dataset} {args.model} validation completed.")
 
 
