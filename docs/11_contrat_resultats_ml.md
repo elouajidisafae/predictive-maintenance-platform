@@ -7,11 +7,11 @@ La régression RUL et la classification `failure_risk` utilisent la même [prép
 | Tâche et destination | Métriques | Prédictions | Benchmarks | Optimisation |
 |---|---:|---:|---:|---:|
 | Classification Hive | 16 | 2 828 | 108 + 5 | 412 |
-| Classification PostgreSQL | 8 | 1 414 | 0 | 0 |
+| Classification PostgreSQL | 8 | 1 414 | 108 + 5 | 412 |
 | Régression Hive | 64 | 1 414 | 64 + 5 | 32 |
-| Régression PostgreSQL | 64 | 1 414 | 0 | 0 |
+| Régression PostgreSQL | 64 | 1 414 | 64 + 5 | 32 |
 
-Les volumes Hive correspondent aux publications documentées dans les guides de [classification](11_classification.md) et de [régression](12_integration_regression.md). Les cinq chronométrages supplémentaires de chaque tâche concernent les sauvegardes. PostgreSQL a été relu directement. Ses tables de benchmarks et d’optimisation restent vides par choix de périmètre. Les durées absentes des archives restent NULL.
+Les volumes Hive correspondent aux publications documentées dans les guides de [classification](11_classification.md) et de [régression](12_integration_regression.md). Les cinq chronométrages supplémentaires de chaque tâche concernent les sauvegardes. Les durées absentes des archives restent NULL.
 
 ### Ordre de restauration des résultats
 
@@ -32,6 +32,44 @@ foreach ($racine in $racines) {
 ```
 
 Chaque racine contient `fd001` à `fd004` et `global`. La lecture d’un rapport donne le résultat du contrôle enregistré. Elle ne recharge pas le modèle. En classification, `save_final_models.py --verify-only` peut encore publier des chronométrages Hive manquants. En régression, le pipeline sauvegardé inclut le prétraitement et conserve la partition d’apprentissage historique. En classification, l’ajustement final utilise toutes les trajectoires d’entraînement et le seuil est appliqué séparément.
+
+### Visualisation, étape 2 — réglages et durées dans PostgreSQL
+
+Le [chargement Spark JDBC](../scripts/ml/export_visualisation.py) complète les quatre tables existantes de réglages et de chronométrages. Les prédictions et métriques de test restent dans leurs tables d’origine. Les 132 mesures Big Data sont déjà lues par FastAPI depuis les CSV, sans copie supplémentaire. Les données temporelles relèvent d’une étape distincte.
+
+**Prérequis.** Utiliser la racine du dépôt, les services actifs, l’image Spark et les archives sous `data`. Les publications historiques des deux tâches dans Hive doivent être complètes. Sur une installation neuve, le [DDL](../scripts/ml/sql/create_postgres_tables.sql) inclut le schéma cible. Pour l’ancien schéma à douze colonnes, le script applique la [migration](../scripts/ml/migrations/visualisation_postgres.sql) dans la même transaction JDBC. Elle refuse une table de réglages de classification déjà alimentée. Ne pas exécuter ce fichier de migration séparément.
+
+```powershell
+$data = (Resolve-Path .\data).Path
+docker compose run --rm --no-deps -e POSTGRES_PASSWORD -e TZ=UTC -v "${data}:/opt/results:ro" spark `
+    /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g `
+    --driver-class-path /opt/spark/hive-client/postgresql-42.7.8.jar `
+    /opt/project/scripts/ml/export_visualisation.py
+if ($LASTEXITCODE -ne 0) { throw 'Export interrompu' }
+```
+
+Pour vérifier sans écriture après le premier export, ajouter `--verify-only` à la fin de la ligne contenant `export_visualisation.py`. Le mode lecture seule ne crée ni ne migre de table. Le script réutilise les lecteurs d’archives de classification et de régression, compare les lignes historiques avec Hive et ajoute les chronométrages de sauvegarde disponibles pour les deux identifiants connus. Chaque série de sauvegarde doit être absente ou complète. Les clés bloquent les doublons. Une différence détectée par `EXCEPT ALL` dans un sens ou dans l’autre annule la transaction entière. Les autres expériences restent hors périmètre.
+
+**Lecture des graphiques**
+
+- Classification, validation — `hyperparams-` désigne 92 essais et `thresholds-` désigne 272 évaluations. `evaluation_scope` sépare `specialized`, `global` (16 scores) et `global_by_dataset` (32 détails). La clé inclut le seuil et le jeu. Seuls les 92 essais possèdent une AUC de validation. Les dates inconnues et AUC absentes restent NULL. Les colonnes `tn, fp, fn, tp` alimentent la matrice. Les 17 seuils d’un ajustement partagent un seul chronométrage.
+- Classification, test — filtrer `nasa-test-global-gbt-20261212:%`, puis distinguer `specialized` et `global`. Utiliser les classes réelles et prédites pour la matrice. Les temps `model-save:final-20261212:%` décrivent les réentraînements, jamais le test historique.
+- Régression — filtrer `lot1_v1` et les approches A et B. Les 32 synthèses donnent notamment les RMSE avant et après optimisation. Les paramètres manquants restent NULL. Les 64 chronométrages distinguent validation et test (`val_pred_sec`, `test_pred_sec`). Un même ajustement B est présenté pour quatre jeux de test. Compter son entraînement une seule fois par modèle et variante. Les cinq mesures `regression-save-20261212` restent séparées.
+- Les prédictions finales de référence portent sur 707 moteurs par approche. Ne pas joindre les essais ou les seuils directement aux prédictions moteur. Ne jamais substituer zéro à une mesure absente.
+
+**Contrôle des volumes et des doublons**
+
+```powershell
+$sql = @'
+SELECT 'classification_tuning' AS source,count(*) AS lignes,count(*)-count(DISTINCT (experiment_id,dataset,trial_id,threshold,evaluation_scope)) AS doublons FROM classification_tuning
+UNION ALL SELECT 'classification_benchmarks',count(*),count(*)-count(DISTINCT experiment_id) FROM classification_benchmarks
+UNION ALL SELECT 'regression_tuning',count(*),count(*)-count(DISTINCT (experiment_id,trial_id)) FROM regression_tuning
+UNION ALL SELECT 'regression_benchmarks',count(*),count(*)-count(DISTINCT experiment_id) FROM regression_benchmarks;
+'@
+docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U maintenance_admin -d predictive_maintenance -c $sql
+```
+
+Le poste de référence contient 626 lignes complémentaires, dont 616 issues des campagnes historiques et 10 chronométrages de sauvegarde. Les quatre contrôles retournent zéro doublon. Une seconde publication a ajouté zéro ligne dans les quatre tables. Sans les sauvegardes dans Hive, les deux tables de chronométrages contiennent respectivement 108 et 64 lignes.
 
 ### Rapprochement PostgreSQL en lecture seule
 
@@ -114,7 +152,7 @@ Comparer les modèles sur les mêmes moteurs, avec le même découpage, les mêm
 
 ## Classification — contrat du 12 décembre 2026
 
-Le premier export PostgreSQL couvrira uniquement les métriques et prédictions de `nasa-test-global-gbt-20261212`. Les deux durées de `classification_metrics` acceptent NULL car les CSV finaux ne les mesurent pas. Les temps d’un futur réentraînement appartiennent à une autre exécution. La table PostgreSQL `classification_tuning` conserve son format initial et ne reçoit pas les essais détaillés de Hive.
+Le premier export PostgreSQL couvre uniquement les métriques et prédictions de `nasa-test-global-gbt-20261212`. Les deux durées de `classification_metrics` acceptent NULL car les CSV finaux ne les mesurent pas. Les temps d’un futur réentraînement appartiennent à une autre exécution. L’export de visualisation complète ensuite `classification_tuning` avec les essais détaillés de Hive.
 
 Dans Hive, une ligne de `model_tuning` représente une évaluation. La clé logique est `(experiment_id, dataset, trial_id, threshold, evaluation_scope)`. Spark devra contrôler son unicité. Pour les archives de validation, construire un identifiant stable par phase, exécution source, périmètre d’entraînement, algorithme et essai. Réutiliser cet identifiant dans `model_benchmarks` pour le même entraînement, sans inclure le seuil. Conserver les identifiants des tests finaux.
 
@@ -169,7 +207,7 @@ docker compose run --rm --no-deps -e POSTGRES_PASSWORD -e TZ=UTC spark `
 if ($LASTEXITCODE -ne 0) { throw 'Export PostgreSQL interrompu' }
 ```
 
-Le 12 décembre 2026, la première exécution a ajouté 8 métriques et 1 414 prédictions. La seconde a confirmé leur égalité intégrale avec Hive et ajouté zéro ligne. Les durées historiques restent NULL. Les mesures de réentraînement `model-save` restent dans Hive.
+Le 12 décembre 2026, la première exécution a ajouté 8 métriques et 1 414 prédictions. La seconde a confirmé leur égalité intégrale avec Hive et ajouté zéro ligne. Les durées historiques restent NULL. Les mesures de réentraînement `model-save` sont diffusées séparément via `classification_benchmarks`.
 
 ### Vérification en lecture seule
 

@@ -1,4 +1,5 @@
 import { useApi } from "./use-api"
+import { Predictions } from "./predictions"
 import { useEffect, useRef, useState } from "react"
 import { getInstanceByDom, init, use } from "echarts/core"
 import { LineChart } from "echarts/charts"
@@ -150,7 +151,7 @@ function History({ url, sensor, engine }: { url: string; sensor: string; engine:
   )
 }
 
-function EngineSelection({ url }: { url: string }) {
+function EngineSelection({ url, dataset, split }: { url: string; dataset: Dataset; split: Split }) {
   const { data, error } = useApi<Catalog>(url)
   const [selectedEngine, setSelectedEngine] = useState<number>()
   const [sensor, setSensor] = useState("sensor_2")
@@ -188,6 +189,7 @@ function EngineSelection({ url }: { url: string }) {
           </select>
         </label>
       </div>
+      {split === "test" && <Predictions dataset={dataset} view="history" engine={engine} />}
       <History key={history} url={history} sensor={sensor} engine={engine} />
       <section className="panel">
         <div className="panel-header"><div><h2>Corrélation des signaux</h2><p>Identifier quels capteurs évoluent ensemble sur ce moteur.</p></div>
@@ -237,7 +239,7 @@ function SignalComparison({ url, sensor, engine }: { url: string; sensor: string
 
 export function EngineExplorer({ initialDataset }: { initialDataset: Dataset }) {
   const [dataset, setDataset] = useState<Dataset>(initialDataset)
-  const [split, setSplit] = useState<Split>("train")
+  const [split, setSplit] = useState<Split>("test")
   const url = `/api/engines/${dataset}/${split}`
   return (
     <main className="workspace">
@@ -263,7 +265,7 @@ export function EngineExplorer({ initialDataset }: { initialDataset: Dataset }) 
           <strong>{split === "train" ? "Trajectoire jusqu’à la panne" : "Trajectoire observée avant la panne"}</strong>
           <span>{split === "train" ? "Ces cycles servent à comprendre la dégradation et à préparer l’entraînement." : "Le dernier cycle affiché est le dernier cycle mesuré, avant le point où la durée de vie restante est évaluée."}</span>
         </div>
-        <EngineSelection key={url} url={url} />
+        <EngineSelection key={url} url={url} dataset={dataset} split={split} />
       </div>
     </main>
   )

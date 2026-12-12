@@ -5,6 +5,16 @@ from statistics import StatisticsError, correlation
 
 from fastapi import HTTPException
 from pydantic import BaseModel
+from .history_store import FIELDS, read
+import logging
+
+
+def history(key):
+    try:
+        return read(key)
+    except (OSError, ValueError, KeyError, IndexError):
+        logging.warning("HBase unavailable for %s, using local CSV", key)
+        return None
 
 
 class Split(str, Enum):
@@ -33,6 +43,9 @@ def history_path(dataset: str, split: Split) -> Path:
 
 
 def list_engines(dataset: str, split: Split) -> dict[str, list[int] | list[str]]:
+    engines = history(f"{dataset}-{split.value}-index")
+    if engines is not None:
+        return {"engines": engines, "sensors": [*SENSORS, *SETTINGS]}
     with history_path(dataset, split).open(encoding="utf-8", newline="") as file:
         reader = DictReader(file)
         available = [field for field in (*SENSORS, *SETTINGS) if field in (reader.fieldnames or [])]
@@ -47,6 +60,12 @@ def check_signal(reader: DictReader, sensor: str) -> None:
 
 
 def read_sensor(dataset: str, split: Split, engine_id: int, sensor: str) -> list[Cycle]:
+    if sensor not in FIELDS:
+        raise HTTPException(status_code=422, detail="Signal inconnu.")
+    rows = history(f"{dataset}-{split.value}-{engine_id}")
+    if rows is not None:
+        index = FIELDS.index(sensor)
+        return [Cycle(cycle=i, value=row[index]) for i, row in enumerate(rows, 1)]
     with history_path(dataset, split).open(encoding="utf-8", newline="") as file:
         reader = DictReader(file)
         check_signal(reader, sensor)
@@ -66,14 +85,19 @@ class CorrelationMatrix(BaseModel):
 
 
 def read_correlation(dataset: str, split: Split, engine_id: int) -> CorrelationMatrix:
-    with history_path(dataset, split).open(encoding="utf-8", newline="") as file:
-        reader = DictReader(file)
-        signals = [key for key in (*SENSORS, *SETTINGS) if key in (reader.fieldnames or [])]
-        samples = {key: [] for key in signals}
-        for row in reader:
-            if int(row["engine_id"]) == engine_id:
-                for key in signals:
-                    samples[key].append(float(row[key]))
+    rows = history(f"{dataset}-{split.value}-{engine_id}")
+    if rows is not None:
+        signals = [*SENSORS, *SETTINGS]
+        samples = {key: [row[FIELDS.index(key)] for row in rows] for key in signals}
+    else:
+        with history_path(dataset, split).open(encoding="utf-8", newline="") as file:
+            reader = DictReader(file)
+            signals = [key for key in (*SENSORS, *SETTINGS) if key in (reader.fieldnames or [])]
+            samples = {key: [] for key in signals}
+            for row in reader:
+                if int(row["engine_id"]) == engine_id:
+                    for key in signals:
+                        samples[key].append(float(row[key]))
 
     def pearson(first: str, second: str) -> float | None:
         try:

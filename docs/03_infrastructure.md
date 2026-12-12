@@ -94,6 +94,8 @@ La requête et la lecture HDFS doivent toutes deux afficher `maintenance-hive-ok
 
 ## Spark en mode local
 
+Le [diagnostic original des imports](../scripts/03_infrastructure/check_spark_imports.py) provient de `test_spark_imports.py` sur `feature/feature-engineering` à la révision `03e9f74`. Son contenu est inchangé. Ce diagnostic facultatif démarre une session Spark et importe SciPy, que le Dockerfile ne garantit pas. Il ne fait pas partie du démarrage normal.
+
 Le service Compose `spark` lance un job PySpark avec Spark 4.0.1 en mode `local[2]`. Le test lit le fichier HDFS créé à l'étape Hive et vérifie qu'il contient une seule ligne, `maintenance-hive-ok`. Spark rejoint HDFS sur le réseau Compose. Le conteneur se ferme après le job.
 
 Depuis PowerShell, après avoir réussi le test d'écriture Hive ci-dessus :
@@ -152,3 +154,97 @@ La lecture doit afficher `maintenance-hbase-ok`. Le script supprime ensuite sa t
 ZooKeeper et HBase ont démarré avec l’état `healthy`. La commande `get` de la table temporaire a renvoyé `maintenance-hbase-ok`.
 
 Deux erreurs ont été corrigées pendant les essais. Le code de sortie 127 avec `bash\r` venait des fins de ligne Windows dans `start.sh`. Git conserve désormais les fins de ligne LF pour les scripts Bash. Le code de sortie 1 venait de l’absence de `hbase-webapps/rest` dans l’image. Le Dockerfile extrait désormais l’archive HBase complète après vérification de son empreinte SHA-512.
+
+## Étape 7A — Remise en service du 12 décembre 2026
+
+HiveServer2 avait quitté avec le code 255 après 23 occurrences de `java.lang.OutOfMemoryError: Java heap space`. Docker indiquait `OOMKilled=false`. Le script `/opt/hive/bin/hive-config.sh` utilisait par défaut 256 Mio. Le déclencheur précis reste inconnu. Dans `compose.yaml`, seul `hive-server` reçoit maintenant `HADOOP_HEAPSIZE: "1024"` (JVM vérifiée avec `-Xmx1024m`). Ce plafond concerne le tas Java, pas toute la mémoire du conteneur.
+
+La sonde Beeline conserve `SELECT 1` pour tester JDBC. L'intervalle passe de 15 à 60 s pour réduire les lancements de JVM, le délai maximal de 15 à 30 s et les tentatives de 20 à 5. La période initiale de 60 s absorbe les échecs de démarrage. La première sonde a échoué pendant cette période, puis quatre contrôles consécutifs ont réussi. Deux relevés Docker ont donné 583,6 puis 664,2 Mio pour HiveServer2. Aucun redémarrage ni nouvelle erreur mémoire pendant ce contrôle court. Recontrôler après plusieurs heures, l'ancien incident étant survenu après plus de deux heures.
+
+### Application depuis la racine (déjà effectuée)
+
+Recréer uniquement HiveServer2. Les conteneurs ZooKeeper et HBase arrêtés ont redémarré avec leur configuration existante. Aucun volume à supprimer. Pour une démonstration, passer directement aux contrôles.
+
+```powershell
+docker compose --profile "*" config --quiet
+if ($LASTEXITCODE -ne 0) { throw 'Compose invalide' }
+docker compose up -d --no-deps --no-build --force-recreate hive-server
+if ($LASTEXITCODE -ne 0) { throw 'HiveServer2' }
+docker compose --profile hbase up -d --no-recreate --no-build --wait --wait-timeout 300 zookeeper hbase
+```
+
+### Contrôles sans écriture métier
+
+```powershell
+docker compose --profile "*" ps --format "{{.Service}} {{.Status}}"
+docker compose top hive-server | Select-String -AllMatches -Pattern '-Xmx\S+' | ForEach-Object {$_.Matches.Value}
+docker inspect --format '{{.RestartCount}} {{.State.OOMKilled}} {{range .State.Health.Log}}{{println .End .ExitCode}}{{end}}' (docker compose ps -q hive-server)
+docker compose --profile "*" stats --no-stream --format "{{.Name}} {{.MemUsage}}"
+docker compose logs hive-server | Select-String 'OutOfMemoryError|GC overhead'
+docker compose exec -T zookeeper zkServer.sh status
+docker compose exec -T namenode curl -sS -o /dev/null -w "%{http_code}" -H 'Accept: application/json' http://hbase:8080/status/cluster
+@("status 'simple'","list","exit") | docker compose exec -T hbase hbase shell -n
+docker compose exec -T zookeeper zkCli.sh -server localhost:2181 ls /hbase/rs 2>&1 | Select-String '\[hbase,'
+docker compose exec -T namenode hdfs fsck /data -list-corruptfileblocks
+```
+
+Les sept services sont `healthy`. L'inspection affiche le nombre de redémarrages, le témoin OOM puis les dates et codes des sondes (0 pour un succès). ZooKeeper fonctionne en mode standalone et enregistre le RegionServer sur 16020. Depuis le NameNode, REST répond HTTP 200. HBase indique un master actif, un serveur vivant, zéro mort et aucune table utilisateur. La racine HBase reste `hdfs://namenode:8020/hbase`. Aucun bloc corrompu détecté sous `/data`.
+
+### Accès Hive et effectifs
+
+Le contrôle Beeline lit une ligne par table, y compris la table de test (42 réponses, code 0). Les avertissements SLF4J et le répertoire utilisateur Beeline indisponible n'ont pas empêché les lectures.
+
+```powershell
+$tables = @'
+SELECT d."NAME" || '.' || t."TBL_NAME" FROM "TBLS" t JOIN "DBS" d ON d."DB_ID"=t."DB_ID" WHERE d."NAME" LIKE 'cmapss%' OR t."TBL_NAME"='maintenance_hive_smoke';
+'@ | docker compose exec -T postgres psql -XAt -U maintenance_admin -d hive_metastore
+$sql = ($tables | ForEach-Object { "SELECT * FROM $_ LIMIT 1;" }) -join ' '
+$rows = docker compose exec -T hive-server beeline --silent=true --showHeader=false --outputformat=tsv2 -u jdbc:hive2://localhost:10000/default -n hive -e $sql
+"exit=$LASTEXITCODE rows=$($rows.Count)"
+```
+
+Comptage Spark SQL sur les tables existantes, sans recalcul des variables. La version locale de `compose run` refuse `--no-build`. Compose peut reconstruire les images lors du contrôle. Le comptage a terminé avec `Spark exit=0`. Garder les journaux séparés de la sortie standard sous Windows PowerShell.
+
+```powershell
+@'
+import sys,glob
+sys.path[:0]=['/opt/spark/python',*glob.glob('/opt/spark/python/lib/*.zip')]
+from pyspark.sql import SparkSession
+s=SparkSession.builder.master('local[2]').enableHiveSupport().getOrCreate()
+s.sparkContext.setLogLevel('ERROR')
+for db in ['cmapss_raw','cmapss_prepared','cmapss_features','cmapss_ml_classification','cmapss_ml_regression']:
+    for t in s.catalog.listTables(db):
+        print(db,t.name,s.table(db+'.'+t.name).count(),flush=True)
+s.stop()
+'@ | docker compose run --rm --no-deps -T -e HADOOP_USER_NAME=hive spark python3 - 2>&1 | Select-String 'cmapss_|Exception|Error:|failed'
+```
+
+| FD001 à FD004 | Entraînement | Test complet | RUL et test features |
+|---|---:|---:|---:|
+| FD001 | 20631 | 13096 | 100 |
+| FD002 | 53759 | 33991 | 259 |
+| FD003 | 24720 | 16596 | 100 |
+| FD004 | 61249 | 41214 | 248 |
+
+Les 12 tables brutes et les 12 préparées concordent en effectifs. Les 8 tables de variables conservent les cycles d'entraînement et une ligne par moteur de test.
+
+| Source | Métriques | Prédictions | Benchmarks | Tuning |
+|---|---:|---:|---:|---:|
+| Hive classification | 16 | 2828 | 113 | 412 |
+| PostgreSQL classification | 8 | 1414 | 113 | 412 |
+| Hive et PostgreSQL régression | 64 | 1414 | 69 | 32 |
+
+PostgreSQL expose le comparatif de référence de classification. Hive conserve les deux comparatifs. Les deux systèmes contiennent aussi 209794 lignes de trajectoires.
+
+### Comparaison avant et après intervention
+
+Exécuter le bloc avant et après pour comparer les sorties. Les neuf couples effectif et empreinte PostgreSQL, les inventaires HDFS et les identifiants de volumes sont restés identiques. Le dossier des modèles contient 98 fichiers pour 10757318 octets. Les tailles et effectifs HDFS ne constituent pas une comparaison octet par octet.
+
+```powershell
+$tables = 'classification_metrics','classification_predictions','classification_tuning','classification_benchmarks','regression_metrics','regression_predictions','regression_tuning','regression_benchmarks','trajectory_predictions'
+foreach ($table in $tables) {
+    docker compose exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U maintenance_admin -d predictive_maintenance -c "SELECT '$table',count(*),md5(string_agg(md5(t::text),'' ORDER BY md5(t::text))) FROM $table t;"
+}
+docker compose exec -T namenode hdfs dfs -count /data/models /data/features/cmapss /data/prepared/cmapss /data/raw/cmapss /data/benchmarks '/warehouse/tablespace/external/hive/cmapss_ml*.db'
+docker compose --profile "*" ps -aq | ForEach-Object {docker inspect --format '{{range .Mounts}}{{if .Name}}{{println .Name}}{{end}}{{end}}' $_} | Sort-Object -Unique
+```

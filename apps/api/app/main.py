@@ -9,6 +9,8 @@ from pydantic import BaseModel
 
 from .engines import CorrelationMatrix, Cycle, Split, list_engines, read_correlation, read_sensor
 from .fleet import FleetSummary, summarize_fleet
+from .predictions import router as predictions_router
+from .ml_benchmarks import router as benchmarks_router
 from .model_results import ModelMetric, Target, read_model_metrics
 
 
@@ -74,6 +76,8 @@ def csv_path(study: Study, dataset: Dataset) -> Path:
 
 
 app = FastAPI(title="Benchmark Explorer API", version="0.1.0")
+app.include_router(predictions_router)
+app.include_router(benchmarks_router)
 
 
 @app.get("/api/benchmarks/{study}/{dataset}", response_model=Result, response_model_exclude_none=True)

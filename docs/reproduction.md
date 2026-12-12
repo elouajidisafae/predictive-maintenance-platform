@@ -58,7 +58,7 @@ docker compose exec -T namenode timeout 75 hdfs dfsadmin -safemode wait
 docker compose exec -T hive-server beeline -u jdbc:hive2://localhost:10000/default -n hive -e "SHOW DATABASES;"
 ```
 
-Attendre les cinq services opérationnels et la sortie du mode sécurisé HDFS. En cas d’échec, consulter `docker compose logs --tail 60 hive-server hive-metastore`. Les [tests d’infrastructure](03_infrastructure.md) détaillent les dépendances. HBase et ZooKeeper concernent les benchmarks d’accès. Le démarrage de Spark sans argument utilise une table de contrôle créée par le test Hive du guide d’infrastructure.
+Attendre les cinq services opérationnels et la sortie du mode sécurisé HDFS. En cas d’échec, consulter `docker compose logs --tail 60 hive-server hive-metastore`. Les [tests d’infrastructure](03_infrastructure.md) détaillent les dépendances. HBase et ZooKeeper servent aux benchmarks d’accès et à l’historique moteur. Après les exports des huit historiques, suivre les [étapes 7C et 7D](visualisation.md#7c--accès-ciblé-aux-historiques) pour charger HBase et tester le lot Spark. Le démarrage de Spark sans argument utilise une table de contrôle créée par le test Hive du guide d’infrastructure.
 
 ## 3. Reconstituer les tables NASA si nécessaire
 
@@ -85,14 +85,16 @@ Utiliser les commandes des sections indiquées, dans l’ordre. Sur une base neu
 3. **Régression** — dans le [guide d’intégration](12_integration_regression.md), utiliser l’étape 3 avec `publish_regression_archives.py`. Retirer `--verify-only` pour le premier import, puis le conserver pour vérifier. Attendre 64 métriques, 1 414 prédictions, 32 synthèses et 64 chronométrages. Les scripts originaux de stockage de la binôme appartiennent au protocole historique.
 4. **Export JDBC** — exécuter « Export historique vers PostgreSQL » du contrat ML, puis l’étape 5 du guide de régression avec `export_regression_to_postgres.py`. Retirer `--verify-only` pour ce premier export de régression, puis le remettre pour contrôler. Respecter le chemin du pilote JDBC et le montage du lot indiqués dans chaque bloc. La classification exporte uniquement `nasa-test-global-gbt-20261212`.
 
+5. **Réglages et durées** — suivre la section « Visualisation, étape 2 » du [contrat ML](11_contrat_resultats_ml.md). Après une restauration ultérieure des chronométrages dans Hive, relancer uniquement cet export pour les intégrer.
+
 ## 5. Contrôler la restitution
 
 Exécuter le bloc « Rapprochement PostgreSQL en lecture seule » du [contrat commun](11_contrat_resultats_ml.md). Il vérifie les deux approches sur les clés jeu, moteur et cycle. Résultats historiques attendus :
 
-| Tâche | Métriques | Prédictions | Benchmarks et tuning PostgreSQL |
+| Tâche | Métriques | Prédictions | Chronométrages et réglages PostgreSQL |
 |---|---:|---:|---:|
-| Classification | 8 | 1 414 | 0 chacun |
-| Régression | 64 | 1 414 | 0 chacun |
+| Classification | 8 | 1 414 | 108 (+5 si sauvegardes) et 412 |
+| Régression | 64 | 1 414 | 64 (+5 si sauvegardes) et 32 |
 
 Chaque approche couvre 707 moteurs, avec zéro anomalie entre la cible de classification et `rul_actual <= 30`. Les deux approches portent sur les mêmes moteurs. Si les totaux divergent, contrôler les filtres de lot et la présence d’anciens imports avant toute écriture.
 

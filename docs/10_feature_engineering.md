@@ -2,6 +2,8 @@
 
 Le script et les contrôles de cette étape reprennent le travail de la branche `feature/feature-engineering`, commit `3da7bf6`.
 
+Le [rapport original de la binôme](rapport_partie4_feature_engineering.docx) est conservé tel quel depuis `03e9f74`. Pour reproduire le pipeline intégré, suivre les commandes de ce guide. La version locale de `build_features.py` ajoute notamment des contrôles des clés et de l’écriture HDFS.
+
 Ce document décrit la mise en place progressive du pipeline de Feature Engineering à partir des tables préparées `cmapss_prepared.<dataset>_train`, `cmapss_prepared.<dataset>_test` et `cmapss_prepared.<dataset>_rul` dans Hive.
 
 ## 10.1 — Identification des colonnes et vérification de l'ordre des cycles

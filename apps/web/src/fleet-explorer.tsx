@@ -1,4 +1,5 @@
 import { useApi } from "./use-api"
+import { Predictions } from "./predictions"
 import { useEffect, useRef, useState } from "react"
 import { getInstanceByDom, init, use } from "echarts/core"
 import { LineChart } from "echarts/charts"
@@ -137,13 +138,15 @@ function FleetSelection({ dataset, split }: { dataset: Dataset; split: Split }) 
         </select>
       </label>}
     </div>
+    {split === "test" && (!subset || selection.length > 0) &&
+      <Predictions dataset={dataset} view="fleet" selected={subset ? selection.map(Number) : undefined} />}
     {subset && !selection.length ? <p className="status">Sélectionnez au moins un moteur.</p> : <FleetDataView key={url} url={url} />}
   </>
 }
 
 export function FleetExplorer({ initialDataset }: { initialDataset: Dataset }) {
   const [dataset, setDataset] = useState(initialDataset)
-  const [split, setSplit] = useState<Split>("train")
+  const [split, setSplit] = useState<Split>("test")
   return <main className="workspace">
     <header className="topbar">Analyse de flotte</header>
     <div className="content">

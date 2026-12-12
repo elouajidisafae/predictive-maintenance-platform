@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client"
 import { Activity, ArrowRight, ChartNoAxesCombined, Database, Download, Gauge, Layers3, LayoutDashboard, Table2, Waves } from "lucide-react"
 import { Button } from "./components/ui/button"
 import { BenchmarkChart } from "./benchmark-chart"
+import { DerivedChart, MLBenchmarks } from "./benchmark-views"
 import { datasets, formatValue, labels, metrics, number, studies, type Dataset, type Metric, type Result, type Study } from "./benchmarks"
 import { EngineExplorer } from "./engine-explorer"
 import { Overview } from "./overview"
@@ -17,6 +18,7 @@ const navigation = [
 ] as const
 
 function App() {
+  const [tab, setTab] = useState<"Big Data" | "Classification" | "Régression">("Big Data")
   const [active, setActive] = useState<"overview" | "benchmarks" | "engines" | "fleet">("overview")
   const [explorationDataset, setExplorationDataset] = useState<Dataset>("FD001")
   const [study, setStudy] = useState<Study>("stockage")
@@ -31,7 +33,7 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController()
-    if (active !== "benchmarks") return
+    if (active !== "benchmarks" || tab !== "Big Data") return
     fetch(source, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error("Impossible de charger les mesures. Vérifiez que l’API FastAPI est démarrée.")
@@ -42,7 +44,7 @@ function App() {
         if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Impossible de charger les mesures.")
       })
     return () => controller.abort()
-  }, [source, active])
+  }, [source, active, tab])
 
   function chooseStudy(next: Study) {
     setActive("benchmarks")
@@ -79,6 +81,7 @@ function App() {
       </aside>
       {active === "overview" ? <Overview onOpen={(page, selected) => {
         if (page === "benchmarks") {
+          setTab("Big Data")
           setResult(undefined)
           setError("")
           setDataset(selected)
@@ -89,15 +92,15 @@ function App() {
       }} /> : active === "engines" ? <EngineExplorer initialDataset={explorationDataset} /> :
         active === "fleet" ? <FleetExplorer initialDataset={explorationDataset} /> : <main className="workspace">
         <header className="topbar">
-          <span>Benchmark Explorer <span aria-hidden className="crumb">/</span> {view.label}</span>
-          {result && <Button asChild variant="outline" className="whitespace-nowrap"><a href={`${source}/csv`}><Download size={16} aria-hidden /> Exporter le CSV</a></Button>}
+          <span>Benchmark Explorer <span aria-hidden className="crumb">/</span> {tab === "Big Data" ? view.label : tab}</span>
+          {tab === "Big Data" && result && <Button asChild variant="outline" className="whitespace-nowrap"><a href={`${source}/csv`}><Download size={16} aria-hidden /> Exporter le CSV</a></Button>}
         </header>
         <div className="content">
           <section className="hero">
             <div>
-              <p className="section-label">Benchmarks Big Data</p>
-              <h1>{view.label}</h1>
-              <p>{view.description}</p>
+              <p className="section-label">Benchmarks · {tab === "Big Data" ? tab : "Spark ML"}</p>
+              <h1>{tab === "Big Data" ? view.label : tab}</h1>
+              <p>{tab === "Big Data" ? view.description : tab === "Classification" ? "Détection des risques de panne dans les 30 prochains cycles." : "Estimation de la durée de vie restante des moteurs."}</p>
             </div>
             <label className="filter">Jeu de données
               <select value={dataset} onChange={(event) => {
@@ -111,6 +114,11 @@ function App() {
               </select>
             </label>
           </section>
+          <div className="study-tabs bench-tabs" role="group" aria-label="Types de benchmarks">
+            {(["Big Data", "Classification", "Régression"] as const).map(t =>
+              <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}
+          </div>
+          {tab !== "Big Data" ? <MLBenchmarks key={tab + dataset} dataset={dataset} task={tab}/> : <>
           <div className="study-tabs" role="group" aria-label="Études Big Data">
             {navigation.map(({ key, icon: Icon }) => <button key={key} aria-pressed={study === key} onClick={() => chooseStudy(key)}>
               <Icon size={17} aria-hidden /> {studies[key].label}
@@ -135,6 +143,7 @@ function App() {
               </div>
               <BenchmarkChart result={result} study={study} metric={metric} />
             </section>
+            <DerivedChart result={result} study={study} />
             <DatasetComparison key={source} result={result} study={study} metric={metric} dataset={dataset} />
             <section className="panel" aria-labelledby="table-title">
               <div className="panel-header">
@@ -160,6 +169,7 @@ function App() {
                 </table>
               </div>
             </section>
+          </>}
           </>}
         </div>
       </main>}

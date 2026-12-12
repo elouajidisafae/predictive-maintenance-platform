@@ -26,10 +26,15 @@ flowchart TD
     I --> K["Hive · métriques, prédictions, temps et optimisation"]
     J -->|Chronométrages séparés| K
     K -->|JDBC| L["PostgreSQL · predictive_maintenance"]
-    L -. Extension ML prévue .-> M["FastAPI, React et Power BI"]
+    L --> M["FastAPI · React · flotte et historique ML"]
+    D -->|Exports de trajectoires| N["HBase · historiques capteurs"]
+    N -->|REST local| M
+    J --> O["Spark ML · lot de test à la demande"]
+    E --> O
+    O -->|Résultats temporaires| M
 ```
 
-Docker Compose héberge les services Linux. Spark 4.0.1 fonctionne en mode local avec deux threads sur le poste de référence. PostgreSQL héberge aussi le catalogue Hive dans une base distincte. La [visualisation existante](docs/visualisation.md) est conservée. La connexion des vues ML aux tables PostgreSQL reste à réaliser.
+Docker Compose héberge les services Linux. Spark 4.0.1 fonctionne en mode local avec deux threads sur le poste de référence. PostgreSQL héberge aussi le catalogue Hive dans une base distincte. La [visualisation](docs/visualisation.md) distingue les comparatifs historiques de flotte et l’inférence temporelle des modèles sauvegardés.
 
 ## Démarrage sous Windows
 

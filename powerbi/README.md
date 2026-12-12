@@ -1,5 +1,9 @@
 # Power BI — Synthèse des benchmarks Big Data
 
+Sur le poste de destination, ouvrir **Transformer les données → Éditeur avancé** dans le fichier PBIX et remplacer la valeur de `DossierBenchmarks` par le chemin local complet de `docs\resultats-benchmarks`. Appliquer les changements et actualiser la page. Le fichier `.pq` seul ne modifie pas la requête intégrée au rapport.
+
+Le fichier local `Synthese_Big_Data.pbix` contient une seule page, **Synthèse Big Data**. Conserver cette page. Les résultats ML sont consultables dans React.
+
 La page couvre **FD001, FD002, FD003 et FD004**. Elle affiche les chiffres de référence tirés des 12 CSV du dépôt. L’exploration détaillée reste disponible dans le Benchmark Explorer React.
 
 ## 1. Charger les 12 CSV
@@ -44,4 +48,4 @@ Les filtres de visuel gardent le test d’accès à volume d’origine séparé 
 | Stockage FD004, Parquet | **2,217 Mo** affichés à trois décimales, soit 2 216 978 octets |
 | Accès ciblé FD004, lecture d’un cycle | **3,99 ms** pour HBase et **229,53 ms** pour Parquet |
 
-Enregistrer le rapport Power BI Desktop en `.pbix` après ces contrôles. Les données NASA brutes et les historiques de capteurs restent sur la chaîne Hive → export local → React. Aucun export supplémentaire n’est nécessaire pour les benchmarks Power BI.
+Enregistrer le rapport Power BI Desktop en `.pbix` après ces contrôles. Les données NASA brutes et les historiques de capteurs restent sur la chaîne Hive → export local → HBase → FastAPI → React. Aucun export supplémentaire n’est nécessaire pour les benchmarks Power BI.

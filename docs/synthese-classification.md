@@ -226,8 +226,8 @@ Le [benchmark de stockage](resultats-benchmarks/stockage/README.md) mesure la pl
 |---|---:|---|---|---:|
 | `model_metrics` | 16 | 8 scores par comparatif historique | `classification_metrics` | 8 |
 | `model_predictions` | 2 828 | 1 414 prédictions par comparatif | `classification_predictions` | 1 414 |
-| `model_tuning` | 412 | 92 essais + 272 seuils + 16 scores globaux + 32 détails par jeu | `classification_tuning` | 0 |
-| `model_benchmarks` | 113 | 92 chronométrages + 16 entraînements de seuils + 5 sauvegardes | `classification_benchmarks` | 0 |
+| `model_tuning` | 412 | 92 essais + 272 seuils + 16 scores globaux + 32 détails par jeu | `classification_tuning` | 412 |
+| `model_benchmarks` | 113 | 92 chronométrages + 16 entraînements de seuils + 5 sauvegardes | `classification_benchmarks` | 113 |
 
 Les 113 chronométrages correspondent aux deux publications vérifiées de 108 puis 5 lignes. Une évaluation de seuil n’est pas un nouvel entraînement. Les durées manquantes des tests historiques restent NULL.
 

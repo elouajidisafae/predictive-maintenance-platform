@@ -9,6 +9,32 @@
   --rose-border: #F0CDD7;
   font-family: Inter, "Segoe UI", system-ui, sans-serif; color: var(--rose-ink); background: var(--rose-canvas); }
 body { margin: 0; }
+.timing-precise .ml-plot { height: 386px; }
+.study-tabs.bench-tabs { width: 100%; background: #fff; border: 1px solid var(--rose-border); }
+.study-tabs.bench-tabs button { flex: 1; justify-content: center; }
+.study-tabs.bench-tabs button[aria-pressed="true"] { background: var(--rose-ink); color: white; }
+.ml-section { display: grid; min-width: 0; gap: 16px; grid-template-columns: minmax(0,1fr); }
+.ml-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.ml-heading h2 { font-size: 21px; font-weight: 750; letter-spacing: -.03em; }
+.ml-heading p, .ml-section small { color: #76525d; font-size: 13px; }
+.ml-section .ml-stats { grid-template-columns: repeat(auto-fit,minmax(min(185px,100%),1fr)); }
+.ml-grid { display: grid; gap: 16px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.ml-plot { width: 100%; height: 266px; }
+.ml-table { max-height: 355px; }
+.ml-table th { position: sticky; top: 0; background: #fff0f5; z-index: 1; }
+.ml-flow { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 24px; padding-top: 12px; }
+.sensor-flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; padding: 12px; background: #eff9f7; color: #167d79; border-radius: 10px; font-size: 13px; }
+.sensor-flow span { flex: 1; text-align: center; }
+.ml-flow li { position: relative; display: grid; justify-items: center; gap: 6px; padding: 15px 3px; border-radius: 10px; background: #fff1f5; font-size: 13px; text-align: center; }
+.ml-flow li:nth-child(n+4) { grid-row: 2; background: #eff9f7; }
+.ml-flow li:nth-child(4) { grid-column: 3; }
+.ml-flow li:nth-child(5) { grid-column: 2; }
+.ml-flow li:nth-child(6) { grid-column: 1; }
+.ml-arrow { position: absolute; right: -20px; top: calc(50% - 8px); }
+.ml-flow li:nth-child(3) .ml-arrow { top: auto; right: calc(50% - 8px); bottom: -20px; transform: rotate(90deg); }
+.ml-flow li:nth-child(n+4) .ml-arrow { left: -20px; transform: rotate(180deg); }
+@media (max-width: 1080px) { .ml-grid { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 480px) { .ml-flow li, .ml-flow small { font-size: 10px; overflow-wrap: anywhere; } }
 button, select, a { cursor: pointer; }
 button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--rose-strong); outline-offset: 3px; }
 .shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }

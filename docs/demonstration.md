@@ -87,4 +87,6 @@ Vérifier les 707 moteurs de chaque approche, les 159 risques et les 142 détect
 
 ## 9:10 à 9:30 · Conclusion
 
-« Les résultats historiques restent consultables sans réentraîner les modèles. Nous conservons aussi les artefacts et leurs écarts de reproduction. La prochaine étape consiste à relier les résultats ML de PostgreSQL aux vues FastAPI, React et Power BI. »
+Dans **Historique moteur**, choisir FD001, Test, moteur 1 et capteur 1. Montrer la première valeur (518,67) et les courbes prédictives. Les mesures sont lues dans HBase, les prédictions temporelles dans PostgreSQL.
+
+Dans **Analyse de flotte**, choisir FD001, Test et Spécialisée. Afficher les résultats de référence puis lancer le lot Spark ML. Attendre les 100 prédictions et montrer **Retour aux résultats historiques**. Pour une vidéo sans nouveau calcul, présenter uniquement le bouton et les résultats historiques. Terminer sur l’unique page **Synthèse Big Data** de Power BI.

@@ -195,7 +195,7 @@ docker compose run --rm --no-deps -e POSTGRES_PASSWORD -e TZ=UTC -v "${lot}:/opt
     /opt/project/scripts/12_ml_regression/export_regression_to_postgres.py --source /opt/lot --verify-only
 ```
 
-Le pilote Spark compare les lignes du lot historique `lot1_v1` aux CSV convertis au schéma Hive. Les deux tables sont ensuite contrôlées et complétées dans une transaction JDBC unique. Toute divergence provoque une annulation. La première exécution a inséré 64 métriques et 1 414 prédictions. La seconde a vérifié toutes les colonnes avec zéro ajout. Aucun benchmark ni résultat de tuning exporté. Les empreintes des deux tables de classification sont restées identiques.
+Le pilote Spark compare les lignes du lot historique `lot1_v1` aux CSV convertis au schéma Hive. Les deux tables sont ensuite contrôlées et complétées dans une transaction JDBC unique. Toute divergence provoque une annulation. La première exécution a inséré 64 métriques et 1 414 prédictions. La seconde a vérifié toutes les colonnes avec zéro ajout. Ce premier export exclut les benchmarks et le tuning. L’[export de visualisation](11_contrat_resultats_ml.md) transfère ensuite 69 chronométrages et 32 synthèses. Les empreintes des deux tables de classification sont restées identiques.
 
 ```powershell
 @'

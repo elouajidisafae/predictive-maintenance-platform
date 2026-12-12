@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { Predictions } from "./predictions"
 import { Activity, ArrowDownRight, ArrowRight, Database, Gauge, Layers3, Waves } from "lucide-react"
 import { datasets, formatValue, labels, number, type Dataset, type Result } from "./benchmarks"
 
@@ -74,6 +75,7 @@ export function Overview({ onOpen }: { onOpen: (page: "engines" | "fleet" | "ben
         <div><span className="stat-icon"><Waves size={18} aria-hidden /></span><span>Cycles enregistrés</span><strong>{number.format(data.train[1] + data.test[1])}</strong><small>Entraînement et test</small></div>
         <div><span className="stat-icon"><Gauge size={18} aria-hidden /></span><span>Conditions de fonctionnement</span><strong>{data.conditions}</strong><small>{data.faults} {data.faults === 1 ? "mode de dégradation" : "modes de dégradation"}</small></div>
       </div>
+      <Predictions dataset={dataset} view="overview" />
       <div className="overview-grid">
         <HighlightsPanel key={dataset} dataset={dataset} openBenchmarks={() => onOpen("benchmarks", dataset)} />
         <section className="dash-panel">

@@ -137,7 +137,7 @@ CREATE TABLE IF NOT EXISTS classification_benchmarks (
     feature_engineering boolean NOT NULL,
     optimization text NOT NULL,
     seed bigint NOT NULL,
-    experiment_date timestamp without time zone NOT NULL,
+    experiment_date timestamp without time zone,
     train_time_sec double precision NOT NULL,
     prediction_time_sec double precision NOT NULL,
     train_rows bigint NOT NULL,
@@ -152,13 +152,24 @@ CREATE TABLE IF NOT EXISTS classification_tuning (
     feature_engineering boolean NOT NULL,
     optimization text NOT NULL,
     seed bigint NOT NULL,
-    experiment_date timestamp without time zone NOT NULL,
+    experiment_date timestamp without time zone,
     trial_id text NOT NULL,
     params_json text NOT NULL,
     metric_name text NOT NULL,
     metric_value double precision NOT NULL,
     is_best boolean NOT NULL,
-    PRIMARY KEY (experiment_id, trial_id)
+    evaluation_scope text NOT NULL,
+    threshold double precision NOT NULL,
+    accuracy double precision,
+    precision double precision,
+    recall double precision,
+    f1_score double precision,
+    auc double precision,
+    tn bigint,
+    fp bigint,
+    fn bigint,
+    tp bigint,
+    PRIMARY KEY (experiment_id, dataset, trial_id, threshold, evaluation_scope)
 );
 
 COMMIT;
