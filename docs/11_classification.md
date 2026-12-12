@@ -106,33 +106,67 @@ Depuis PowerShell, à la racine du dépôt, monter un dossier local pour conserv
 docker compose up -d --wait --wait-timeout 300 hive-metastore
 if ($LASTEXITCODE -ne 0) { throw 'Le démarrage de Hive a échoué.' }
 
-$outputRoot = Join-Path (Get-Location).Path 'data'
+$outputRoot = Join-Path (Get-Location).Path 'data\classification'
+New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
 $runName = "fd001-tuning-$(Get-Date -Format yyyyMMdd-HHmmss)"
 $job = 'python3 -m pip install --no-cache-dir --target /tmp/ml-deps numpy==1.26.4; export PYTHONPATH=/tmp/ml-deps:$PYTHONPATH; /opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/tune_classifiers.py --output-dir /opt/results/' + $runName
 docker compose run --rm -v "${outputRoot}:/opt/results" spark bash -ec $job
 if ($LASTEXITCODE -ne 0) { throw 'L’optimisation FD001 a échoué.' }
 ```
 
-Le dossier `data/<nom-exécution>` doit contenir `trials.csv` avec 23 lignes et `comparison.csv` avec huit lignes, une référence et une sélection par modèle. Les CSV contiennent les paramètres, les empreintes des partitions, les durées, les cellules de la matrice de confusion et les métriques de validation. Chaque CSV est mis à jour par remplacement atomique au cours du traitement. En cas d’arrêt, les lignes déjà écrites restent consultables.
+Le dossier `data/classification/<nom-exécution>` doit contenir `trials.csv` avec 23 lignes et `comparison.csv` avec huit lignes, une référence et une sélection par modèle. Les CSV contiennent les paramètres, les empreintes des partitions, les durées, les cellules de la matrice de confusion et les métriques de validation. Chaque CSV est mis à jour par remplacement atomique au cours du traitement. En cas d’arrêt, les lignes déjà écrites restent consultables.
 
 ### Provenance de l’exécution initiale
 
 L’exécution initiale utilise Spark 4.0.1 et un catalogue Hive local. La table d’entraînement a été reconstruite avec `build_train_targets` (horizon de 30 cycles) et `add_temporal_features` (fenêtre de 5 cycles). Le TXT source comporte 20 631 observations pour 100 moteurs. Son empreinte SHA-256 est `963b5e22825b34d8b21c69e1aeb4af3e647050eb672ee8834ba4b5d91d2de0f8`. [Copie publique du fichier d’entraînement FD001](https://github.com/edwardzjl/CMAPSSData/blob/ed40e40e38f95fcfb84a8f48972a3f22a46fbb1d/train_FD001.txt)
 
-Les partitions obtenues contiennent 16 342 lignes pour 80 moteurs d’entraînement et 4 289 lignes pour 20 moteurs de validation. Leurs empreintes correspondent aux journaux du comparatif FD001. Les durées proviennent de cette exécution locale et dépendent de la machine. [Résultats détaillés](resultats-classification/fd001/trials.csv) · [Comparaison avant/après](resultats-classification/fd001/comparison.csv)
+Les partitions obtenues contiennent 16 342 lignes pour 80 moteurs d’entraînement et 4 289 lignes pour 20 moteurs de validation. Leurs empreintes correspondent aux journaux du comparatif FD001. Les résultats publiés proviennent des exécutions sur l’infrastructure du projet. Chaque jeu dispose de 23 essais, de huit lignes avant/après et d’un manifeste d’entrée. [Résultats FD001 à FD004](../data/classification/)
 
 ### Vérifier la parité avec la table Hive du projet
 
-Le manifeste [FD001](resultats-classification/fd001/feature-parity.json) a été calculé à partir du Parquet de l’exécution initiale. Il contient une empreinte des clés triées et une empreinte pour chaque colonne d’entrée et pour `failure_risk`. Le script contrôle aussi l’ordre des variables, l’unicité des clés et les valeurs invalides. Les empreintes des variables portent sur les valeurs encodées en double précision, sans arrondi. Toute divergence bloque la comparaison et indique les colonnes concernées lorsque les clés correspondent.
+Le [manifeste FD001](../data/classification/FD001-20261212-003217/input-fingerprint.json) de l’exécution sur Hive est identique au manifeste calculé à partir du Parquet de l’exécution initiale. Il contient une empreinte des clés triées et une empreinte pour chaque colonne d’entrée et pour `failure_risk`. Le script contrôle aussi l’ordre des variables, l’unicité des clés et les valeurs invalides. Les empreintes des variables portent sur les valeurs encodées en double précision, sans arrondi. Toute divergence bloque la comparaison et indique les colonnes concernées lorsque les clés correspondent.
 
-Depuis le dépôt sur le poste qui héberge les tables Hive, copier le manifeste dans le dossier monté par Spark et exécuter le contrôle.
+Depuis le dépôt sur le poste qui héberge les tables Hive, monter le dossier des résultats en lecture seule et exécuter le contrôle.
 
 ```powershell
-Copy-Item .\docs\resultats-classification\fd001\feature-parity.json .\scripts\11_classification\fd001-feature-parity.json
+$results = (Resolve-Path .\data\classification).Path
 docker compose up -d --wait --wait-timeout 300 hive-metastore
 if ($LASTEXITCODE -ne 0) { throw 'Le démarrage de Hive a échoué.' }
-docker compose run --rm spark /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g `
-    /opt/project/scripts/11_classification/check_feature_parity.py `
-    /opt/project/scripts/11_classification/fd001-feature-parity.json
+
+$job = 'python3 -m pip install --no-cache-dir --target /tmp/ml-deps numpy==1.26.4; export PYTHONPATH=/tmp/ml-deps:$PYTHONPATH; /opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/check_feature_parity.py /opt/results/FD001-20261212-003217/input-fingerprint.json'
+docker compose run --rm -v "${results}:/opt/results:ro" spark bash -ec $job
 if ($LASTEXITCODE -ne 0) { throw 'Parité FD001 non confirmée.' }
 ```
+
+## Optimiser les seuils de classification
+
+Le script `tune_thresholds.py` lit les quatre configurations sélectionnées dans le `comparison.csv` de chaque jeu et vérifie le manifeste `input-fingerprint.json` et le découpage de la validation. Il réentraîne chaque modèle une seule fois avec ses hyperparamètres figés et calcule ses probabilités de validation en un seul passage. Les temps de calcul des probabilités sont donc communs à tous les seuils d’un même modèle.
+
+La grille contient **17 seuils**, de 0,10 à 0,90 par pas de 0,05, dont la référence 0,50. Un cycle est classé à risque quand sa probabilité est strictement supérieure au seuil. La sélection maximise le rappel avec une baisse maximale de 5 points de précision et de 2 points de F1 par rapport à la référence du même modèle. En cas d’égalité, le F1, puis la précision, puis la proximité de 0,50 départagent les seuils. Si deux seuils restent à égalité, le seuil le plus élevé est retenu. La référence est toujours candidate.
+
+Les quatre jeux représentent **16 entraînements et 272 évaluations de seuil**. Les fichiers NASA `test` et `RUL` restent réservés à l’évaluation finale. Les deux CSV de chaque jeu contiennent les métriques de validation, les matrices de confusion et la référence au dossier d’optimisation des hyperparamètres.
+
+```powershell
+docker compose up -d --wait --wait-timeout 300 hive-metastore
+if ($LASTEXITCODE -ne 0) { throw 'Le démarrage de Hive a échoué.' }
+
+$root = (Resolve-Path .\data\classification).Path
+$runs = [ordered]@{
+    FD001 = 'FD001-20261212-003217'
+    FD002 = 'FD002-20261212-001527'
+    FD003 = 'FD003-20261212-001527'
+    FD004 = 'FD004-20261212-001527'
+}
+$stamp = Get-Date -Format yyyyMMdd-HHmmss
+foreach ($dataset in $runs.Keys) {
+    $source = $runs[$dataset]
+    $output = "thresholds-$stamp/$dataset"
+    $job = 'python3 -m pip install --no-cache-dir --target /tmp/ml-deps numpy==1.26.4; export PYTHONPATH=/tmp/ml-deps:$PYTHONPATH; /opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/tune_thresholds.py --dataset ' + $dataset + ' --run-dir /opt/results/' + $source + ' --output-dir /opt/results/' + $output
+    docker compose run --rm -v "${root}:/opt/results" spark bash -ec $job
+    if ($LASTEXITCODE -ne 0) { throw "Optimisation des seuils interrompue sur $dataset." }
+}
+```
+
+Pour chaque jeu, vérifier que `threshold-trials.csv` contient 68 lignes et que `threshold-comparison.csv` en contient huit. Comparer le rappel et les faux négatifs avant/après, puis contrôler les écarts de précision et de F1. En cas de différence avec la matrice archivée à 0,50, le script la signale et compare les seuils aux métriques recalculées sur les mêmes probabilités.
+
+L’exécution archivée a utilisé Spark 4.0.1 et des tables Hive locales reconstruites avec le code de préparation du projet. Les quatre manifestes d’entrée correspondent à ceux des exécutions sur l’infrastructure du projet. Les matrices à 0,50 ont été recalculées avec les modèles réentraînés et servent de référence pour l’effet du seuil. [Comparaison globale des seuils](../data/classification/seuils-validation/threshold-comparison.csv)
