@@ -113,16 +113,55 @@ def run(spark, results, output):
     write_csv(output / "comparison.csv", sorted(metrics, key=lambda row: (row["dataset"], row["scope"])))
 
 
+def evaluate_selected_global(spark, results, output, selection):
+    chosen = json.loads(selection.read_text(encoding="utf-8"))
+    config = (chosen["model_name"], chosen["trial_id"], chosen["params"], chosen["threshold"])
+    assembler = VectorAssembler(inputCols=feature_columns(5), outputCol="features")
+    training = []
+    for dataset, specialist in SPECIALISTS.items():
+        train = spark.table(f"cmapss_features.{dataset.lower()}_w5_h30_train_features")
+        check_source(results, dataset, specialist, train)
+        training.append(assembler.transform(train).select(LABEL, "features"))
+    pooled = reduce(lambda left, right: left.unionByName(right), training)
+    model = build_estimator(config[0], SEED, config[2]).fit(pooled)
+
+    output.mkdir(parents=True, exist_ok=False)
+    archive = results / "test-final"
+    with (archive / "comparison.csv").open(encoding="utf-8-sig", newline="") as stream:
+        specialists = {row["dataset"]: row for row in csv.DictReader(stream)
+                       if row["scope"] == "specialized"}
+    comparison = []
+    for dataset in SPECIALISTS:
+        test = spark.table(f"cmapss_features.{dataset.lower()}_w5_h30_test_features")
+        vectors = assembler.transform(test).select("engine_id", "cycle", "rul", LABEL, "features")
+        metrics, predictions = score(model, vectors, dataset, "global", config)
+        with (archive / f"{dataset.lower()}-predictions.csv").open(encoding="utf-8-sig", newline="") as stream:
+            original = [row for row in csv.DictReader(stream) if row["scope"] == "specialized"]
+        keys = ("engine_id", "cycle", "rul", LABEL)
+        if {tuple(int(row[key]) for key in keys) for row in original} != {
+            tuple(row[key] for key in keys) for row in predictions
+        } or len(original) != len(predictions):
+            raise ValueError(f"{dataset}: test motors, cycles or labels differ from the specialist archive")
+        comparison.extend((specialists[dataset], metrics))
+        write_csv(output / f"{dataset.lower()}-predictions.csv", original + predictions)
+        print(f"{dataset}: new global evaluated on {len(predictions)} test motors", flush=True)
+    write_csv(output / "comparison.csv", comparison)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--global-selection", type=Path, help="Evaluate a frozen pooled model against the archived specialists.")
     args = parser.parse_args()
     spark = (SparkSession.builder.appName("cmapss-final-classification")
              .config("spark.sql.shuffle.partitions", "8").enableHiveSupport().getOrCreate())
     try:
         spark.sparkContext.setLogLevel("WARN")
-        run(spark, args.results_dir, args.output_dir)
+        if args.global_selection:
+            evaluate_selected_global(spark, args.results_dir, args.output_dir, args.global_selection)
+        else:
+            run(spark, args.results_dir, args.output_dir)
     finally:
         spark.stop()
 

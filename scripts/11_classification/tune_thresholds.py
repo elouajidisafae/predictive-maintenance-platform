@@ -18,14 +18,14 @@ from tune_classifiers import EXPECTED, F1_DROP, PRECISION_DROP, write_csv
 THRESHOLDS = tuple(step / 100 for step in range(10, 91, 5))
 
 
-def threshold_trials(scores):
+def threshold_trials(scores, thresholds=THRESHOLDS):
     if any(score is None or not isfinite(score) or not 0 <= score <= 1 for _, score in scores):
         raise ValueError("Invalid validation probability")
     positive = sorted(score for label, score in scores if label == 1)
     negative = sorted(score for label, score in scores if label == 0)
     if not positive or not negative or len(positive) + len(negative) != len(scores):
         raise ValueError("Expected both binary labels in validation")
-    for threshold in THRESHOLDS:
+    for threshold in thresholds:
         fn = bisect_right(positive, threshold)
         tn = bisect_right(negative, threshold)
         tp, fp = len(positive) - fn, len(negative) - tn

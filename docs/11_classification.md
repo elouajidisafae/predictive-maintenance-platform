@@ -247,3 +247,30 @@ if ($LASTEXITCODE -ne 0) { throw 'Publication Hive interrompue.' }
 ```
 
 Le premier passage doit afficher **8 lignes de métriques** et **1 414 prédictions** vérifiées (707 moteurs évalués par deux modèles). Relancer la dernière commande doit conserver ces effectifs et indiquer zéro nouvelle expérience. L’export PostgreSQL peut ensuite s’appuyer sur ces tables Hive.
+
+## Comparer quatre modèles globaux avec une recherche réduite
+
+Le script `tune_global_classifier.py` reprend une configuration FD002 par algorithme, vérifie les quatre manifestes d’entrée et conserve les partitions par moteur de chaque jeu (graine 42). Il réunit **128 624 cycles de 567 moteurs** pour l’entraînement et **31 735 cycles de 142 moteurs** pour la validation. Les numéros de moteur sont interprétés dans leur jeu d’origine avant l’union. Le jeu d’origine sert au calcul des métriques par jeu. Il ne fait pas partie des 171 variables d’entrée.
+
+Chaque modèle est entraîné une fois. Les probabilités calculées une seule fois permettent d’évaluer les quatre seuils 0,25, 0,35, 0,40 et 0,50. La sélection maximise le rappel, avec une perte maximale de 5 points de précision et de 2 points de F1 par rapport au seuil de 0,50 du même modèle. À rappel égal, le F1 puis la précision départagent les finalistes. Le fichier `selected-model.json` fixe la configuration avant la lecture du test. Les métriques globales et par jeu sont conservées dans les CSV de validation.
+
+L’évaluation du modèle sélectionné réentraîne celui-ci une seule fois sur les quatre jeux d’entraînement complets. Elle vérifie que les moteurs, cycles finaux et étiquettes de test correspondent à l’archive des spécialistes. Les scores et prédictions des spécialistes sont repris de cette archive.
+
+Avec l’image Spark déjà construite et Docker Desktop démarré, exécuter depuis PowerShell :
+
+```powershell
+docker compose up -d --wait --wait-timeout 300 hive-metastore
+if ($LASTEXITCODE -ne 0) { throw 'Démarrage Hive échoué.' }
+
+$root = (Resolve-Path .\data\classification).Path
+$run = 'global-reduit-' + (Get-Date -Format yyyyMMdd-HHmmss)
+$validate = "/opt/spark/bin/spark-submit --master local[2] --driver-memory 2g /opt/project/scripts/11_classification/tune_global_classifier.py --results-dir /opt/results --output-dir /opt/results/$run/validation"
+$test = "/opt/spark/bin/spark-submit --master local[2] --driver-memory 2g /opt/project/scripts/11_classification/evaluate_final.py --results-dir /opt/results --global-selection /opt/results/$run/validation/selected-model.json --output-dir /opt/results/$run/test"
+docker compose run --rm --no-deps -v "${root}:/opt/results" spark bash -ec ($validate + '; ' + $test)
+if ($LASTEXITCODE -ne 0) { throw 'Comparaison du modèle global interrompue.' }
+
+Import-Csv (Join-Path $root "$run/test/comparison.csv") |
+    Format-Table dataset, scope, model_name, threshold, recall, precision, f1_score, fn
+```
+
+L’exécution de référence utilise Spark 4.0.1 et un catalogue Hive local avec les empreintes d’entraînement vérifiées. Les 16 évaluations des seuils et les matrices par jeu sont archivées. La configuration retenue est le GBT de profondeur 5, avec 50 itérations et un pas de 0,1, au seuil de 0,35. [Résultats de validation](../data/classification/global-validation/) · [Comparaison finale et prédictions par jeu](../data/classification/global-test-final/)

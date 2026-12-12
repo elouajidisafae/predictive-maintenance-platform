@@ -1,0 +1,33 @@
+model_name,trial_id,params,dataset,stage,threshold,tn,fp,fn,tp,recall,precision,f1_score,accuracy
+logistic_regression,logistic_regression-01,"{""elasticNetParam"": 0.0, ""maxIter"": 100, ""regParam"": 0.0}",FD001,baseline,0.5,3574,95,113,507,0.817741935483871,0.8421926910299004,0.8297872340425532,0.9515038470505945
+logistic_regression,logistic_regression-01,"{""elasticNetParam"": 0.0, ""maxIter"": 100, ""regParam"": 0.0}",FD001,selected,0.4,3524,145,87,533,0.8596774193548387,0.7861356932153393,0.8212634822804314,0.945908137094894
+logistic_regression,logistic_regression-01,"{""elasticNetParam"": 0.0, ""maxIter"": 100, ""regParam"": 0.0}",FD002,baseline,0.5,8520,168,406,1206,0.7481389578163772,0.8777292576419214,0.8077695914266577,0.9442718446601942
+logistic_regression,logistic_regression-01,"{""elasticNetParam"": 0.0, ""maxIter"": 100, ""regParam"": 0.0}",FD002,selected,0.4,8458,230,322,1290,0.8002481389578163,0.8486842105263158,0.8237547892720306,0.9464077669902913
+logistic_regression,logistic_regression-01,"{""elasticNetParam"": 0.0, ""maxIter"": 100, ""regParam"": 0.0}",FD003,baseline,0.5,4143,19,158,462,0.7451612903225806,0.9604989604989606,0.8392370572207084,0.9629861982434128
+logistic_regression,logistic_regression-01,"{""elasticNetParam"": 0.0, ""maxIter"": 100, ""regParam"": 0.0}",FD003,selected,0.4,4130,32,131,489,0.7887096774193548,0.9385796545105566,0.8571428571428571,0.965913843580092
+logistic_regression,logistic_regression-01,"{""elasticNetParam"": 0.0, ""maxIter"": 100, ""regParam"": 0.0}",FD004,baseline,0.5,10608,206,300,1250,0.8064516129032258,0.8585164835164835,0.83166999334664,0.9590747330960854
+logistic_regression,logistic_regression-01,"{""elasticNetParam"": 0.0, ""maxIter"": 100, ""regParam"": 0.0}",FD004,selected,0.4,10546,268,234,1316,0.8490322580645161,0.8308080808080808,0.839821314613912,0.9593982529925591
+decision_tree,decision_tree-04,"{""maxDepth"": 10, ""minInstancesPerNode"": 5}",FD001,baseline,0.5,3537,132,115,505,0.8145161290322581,0.792778649921507,0.8035003977724742,0.942410818372581
+decision_tree,decision_tree-04,"{""maxDepth"": 10, ""minInstancesPerNode"": 5}",FD001,selected,0.25,3498,171,91,529,0.853225806451613,0.7557142857142857,0.8015151515151515,0.9389134996502682
+decision_tree,decision_tree-04,"{""maxDepth"": 10, ""minInstancesPerNode"": 5}",FD002,baseline,0.5,8485,203,386,1226,0.760545905707196,0.8579426172148356,0.8063137125945413,0.9428155339805825
+decision_tree,decision_tree-04,"{""maxDepth"": 10, ""minInstancesPerNode"": 5}",FD002,selected,0.25,8429,259,339,1273,0.7897022332506204,0.8309399477806788,0.8097964376590331,0.9419417475728156
+decision_tree,decision_tree-04,"{""maxDepth"": 10, ""minInstancesPerNode"": 5}",FD003,baseline,0.5,4123,39,178,442,0.7129032258064516,0.918918918918919,0.8029064486830154,0.9546214972814722
+decision_tree,decision_tree-04,"{""maxDepth"": 10, ""minInstancesPerNode"": 5}",FD003,selected,0.25,4108,54,144,476,0.7677419354838709,0.8981132075471698,0.8278260869565217,0.958594730238394
+decision_tree,decision_tree-04,"{""maxDepth"": 10, ""minInstancesPerNode"": 5}",FD004,baseline,0.5,10594,220,332,1218,0.7858064516129032,0.847009735744089,0.8152610441767069,0.9553542542866387
+decision_tree,decision_tree-04,"{""maxDepth"": 10, ""minInstancesPerNode"": 5}",FD004,selected,0.25,10506,308,259,1291,0.8329032258064516,0.8073796122576611,0.8199428389965068,0.9541410546748625
+random_forest,random_forest-03,"{""featureSubsetStrategy"": ""sqrt"", ""maxDepth"": 10, ""numTrees"": 50}",FD001,baseline,0.5,3577,92,103,517,0.8338709677419355,0.8489326765188834,0.8413344182262001,0.9545348566099324
+random_forest,random_forest-03,"{""featureSubsetStrategy"": ""sqrt"", ""maxDepth"": 10, ""numTrees"": 50}",FD001,selected,0.4,3546,123,87,533,0.8596774193548387,0.8125,0.835423197492163,0.9510375378876195
+random_forest,random_forest-03,"{""featureSubsetStrategy"": ""sqrt"", ""maxDepth"": 10, ""numTrees"": 50}",FD002,baseline,0.5,8597,91,469,1143,0.7090570719602978,0.9262560777957861,0.803232607167955,0.945631067961165
+random_forest,random_forest-03,"{""featureSubsetStrategy"": ""sqrt"", ""maxDepth"": 10, ""numTrees"": 50}",FD002,selected,0.4,8521,167,336,1276,0.7915632754342432,0.8842688842688843,0.8353518821603928,0.9511650485436893
+random_forest,random_forest-03,"{""featureSubsetStrategy"": ""sqrt"", ""maxDepth"": 10, ""numTrees"": 50}",FD003,baseline,0.5,4146,16,147,473,0.7629032258064516,0.967280163599182,0.8530207394048692,0.965913843580092
+random_forest,random_forest-03,"{""featureSubsetStrategy"": ""sqrt"", ""maxDepth"": 10, ""numTrees"": 50}",FD003,selected,0.4,4129,33,115,505,0.8145161290322581,0.9386617100371747,0.8721934369602763,0.9690506064408198
+random_forest,random_forest-03,"{""featureSubsetStrategy"": ""sqrt"", ""maxDepth"": 10, ""numTrees"": 50}",FD004,baseline,0.5,10663,151,364,1186,0.7651612903225806,0.887060583395662,0.8216141323172844,0.9583468133290197
+random_forest,random_forest-03,"{""featureSubsetStrategy"": ""sqrt"", ""maxDepth"": 10, ""numTrees"": 50}",FD004,selected,0.4,10603,211,230,1320,0.8516129032258064,0.8621815806662312,0.8568646543330087,0.9643319314137819
+gbt,gbt-08,"{""maxDepth"": 5, ""maxIter"": 50, ""stepSize"": 0.1}",FD001,baseline,0.5,3567,102,95,525,0.8467741935483871,0.8373205741626795,0.8420208500400962,0.9540685474469573
+gbt,gbt-08,"{""maxDepth"": 5, ""maxIter"": 50, ""stepSize"": 0.1}",FD001,selected,0.35,3528,141,76,544,0.8774193548387097,0.7941605839416058,0.8337164750957854,0.9494054558172068
+gbt,gbt-08,"{""maxDepth"": 5, ""maxIter"": 50, ""stepSize"": 0.1}",FD002,baseline,0.5,8547,141,391,1221,0.7574441687344913,0.8964757709251101,0.8211163416274377,0.9483495145631068
+gbt,gbt-08,"{""maxDepth"": 5, ""maxIter"": 50, ""stepSize"": 0.1}",FD002,selected,0.35,8473,215,288,1324,0.8213399503722084,0.8602988953866146,0.8403681370993336,0.9511650485436893
+gbt,gbt-08,"{""maxDepth"": 5, ""maxIter"": 50, ""stepSize"": 0.1}",FD003,baseline,0.5,4143,19,157,463,0.7467741935483871,0.9605809128630706,0.8402903811252269,0.9631953157674613
+gbt,gbt-08,"{""maxDepth"": 5, ""maxIter"": 50, ""stepSize"": 0.1}",FD003,selected,0.35,4113,49,109,511,0.8241935483870968,0.9125,0.8661016949152542,0.9669594312003346
+gbt,gbt-08,"{""maxDepth"": 5, ""maxIter"": 50, ""stepSize"": 0.1}",FD004,baseline,0.5,10626,188,244,1306,0.8425806451612903,0.8741633199464525,0.8580814717477004,0.9650598511808476
+gbt,gbt-08,"{""maxDepth"": 5, ""maxIter"": 50, ""stepSize"": 0.1}",FD004,selected,0.35,10538,276,181,1369,0.8832258064516129,0.8322188449848025,0.8569640062597809,0.9630378518278874
