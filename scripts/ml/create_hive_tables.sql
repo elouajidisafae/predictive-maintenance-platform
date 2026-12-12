@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS cmapss_ml_classification.model_metrics (
     train_time_sec DOUBLE,
     prediction_time_sec DOUBLE,
     accuracy DOUBLE,
-    precision DOUBLE,
+    `precision` DOUBLE,
     recall DOUBLE,
     f1_score DOUBLE,
     auc DOUBLE

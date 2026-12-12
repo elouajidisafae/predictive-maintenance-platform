@@ -2,6 +2,10 @@
 
 La première expérience entraîne une régression logistique Spark ML pour prédire `failure_risk`. La classe positive indique une RUL réelle de **30 cycles ou moins**. Le seuil de décision du modèle est une probabilité de **0,5**. Il intervient après le calcul des probabilités.
 
+## Préparer la session Spark
+
+Après une mise à jour du Dockerfile Spark, lancer `docker compose build spark` une fois. L’image contient NumPy 1.26.4. Démarrer ensuite Hive avec `docker compose up -d --wait --wait-timeout 300 hive-metastore`, qui démarre aussi ses dépendances. Les commandes Spark utilisent `--no-deps` pour réutiliser les services actifs.
+
 ## Protocole de référence
 
 - **Entrée** — `cmapss_features.fd001_w5_h30_train_features`, produite à l’étape 10 avec une fenêtre de 5 cycles et un horizon de 30 cycles.
@@ -17,7 +21,7 @@ Depuis PowerShell, à la racine du dépôt et avec Docker Desktop démarré :
 docker compose up -d --wait --wait-timeout 300 hive-metastore
 if ($LASTEXITCODE -ne 0) { throw 'Le démarrage de Hive a échoué.' }
 
-docker compose run --rm spark /opt/spark/bin/spark-submit `
+docker compose run --rm --no-deps spark /opt/spark/bin/spark-submit `
     --master 'local[2]' --driver-memory 1g `
     /opt/project/scripts/11_classification/train_classifier.py `
     --dataset FD001 --feature-tag w5_h30 --model logistic_regression --seed 42
@@ -46,7 +50,7 @@ Après le démarrage du métastore, exécuter les modèles l’un après l’aut
 
 ```powershell
 foreach ($model in 'logistic_regression', 'decision_tree', 'random_forest', 'gbt') {
-    docker compose run --rm spark /opt/spark/bin/spark-submit `
+    docker compose run --rm --no-deps spark /opt/spark/bin/spark-submit `
         --master 'local[2]' --driver-memory 1g `
         /opt/project/scripts/11_classification/train_classifier.py `
         --dataset FD001 --feature-tag w5_h30 --model $model --seed 42
@@ -60,14 +64,14 @@ Pour chaque modèle, vérifier que le journal affiche 80 moteurs d’apprentissa
 
 Les deux variantes lisent la même table Hive `cmapss_features.fd001_w5_h30_train_features` et utilisent la même cible `failure_risk` (RUL ≤ 30 cycles). L’option `--feature-set raw` sélectionne uniquement les 3 réglages opérationnels et les 21 capteurs. L’option `--feature-set temporal` ajoute les 147 variables temporelles et reste la valeur par défaut. Pour chaque modèle, la graine 42 et les hyperparamètres de référence sont identiques entre les variantes.
 
-Depuis PowerShell, démarrer le métastore, puis lancer les huit essais dans le même conteneur. NumPy est installé dans un répertoire temporaire du conteneur.
+Depuis PowerShell, démarrer le métastore, puis lancer les huit essais dans le même conteneur.
 
 ```powershell
 docker compose up -d --wait --wait-timeout 300 hive-metastore
 if ($LASTEXITCODE -ne 0) { throw 'Le démarrage de Hive a échoué.' }
 
-$job = 'python3 -m pip install --no-cache-dir --target /tmp/ml-deps numpy==1.26.4; export PYTHONPATH=/tmp/ml-deps:$PYTHONPATH; for model in logistic_regression decision_tree random_forest gbt; do for features in raw temporal; do /opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/train_classifier.py --dataset FD001 --feature-tag w5_h30 --window 5 --model $model --feature-set $features --seed 42; done; done'
-docker compose run --rm spark bash -ec $job
+$job = 'for model in logistic_regression decision_tree random_forest gbt; do for features in raw temporal; do /opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/train_classifier.py --dataset FD001 --feature-tag w5_h30 --window 5 --model $model --feature-set $features --seed 42; done; done'
+docker compose run --rm --no-deps spark bash -ec $job
 if ($LASTEXITCODE -ne 0) { throw 'Le comparatif FD001 a échoué.' }
 ```
 
@@ -80,7 +84,7 @@ Avec Hive démarré et les trois tables `cmapss_features.fd00N_w5_h30_train_feat
 ```powershell
 foreach ($dataset in 'FD002', 'FD003', 'FD004') {
     $datasetJob = $job.Replace('--dataset FD001', "--dataset $dataset")
-    docker compose run --rm spark bash -ec $datasetJob
+    docker compose run --rm --no-deps spark bash -ec $datasetJob
     if ($LASTEXITCODE -ne 0) { throw "Le comparatif $dataset a échoué." }
 }
 ```
@@ -109,8 +113,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Le démarrage de Hive a échoué.' }
 $outputRoot = Join-Path (Get-Location).Path 'data\classification'
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
 $runName = "fd001-tuning-$(Get-Date -Format yyyyMMdd-HHmmss)"
-$job = 'python3 -m pip install --no-cache-dir --target /tmp/ml-deps numpy==1.26.4; export PYTHONPATH=/tmp/ml-deps:$PYTHONPATH; /opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/tune_classifiers.py --output-dir /opt/results/' + $runName
-docker compose run --rm -v "${outputRoot}:/opt/results" spark bash -ec $job
+$job = '/opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/tune_classifiers.py --output-dir /opt/results/' + $runName
+docker compose run --rm --no-deps -v "${outputRoot}:/opt/results" spark bash -ec $job
 if ($LASTEXITCODE -ne 0) { throw 'L’optimisation FD001 a échoué.' }
 ```
 
@@ -133,8 +137,8 @@ $results = (Resolve-Path .\data\classification).Path
 docker compose up -d --wait --wait-timeout 300 hive-metastore
 if ($LASTEXITCODE -ne 0) { throw 'Le démarrage de Hive a échoué.' }
 
-$job = 'python3 -m pip install --no-cache-dir --target /tmp/ml-deps numpy==1.26.4; export PYTHONPATH=/tmp/ml-deps:$PYTHONPATH; /opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/check_feature_parity.py /opt/results/FD001-20261212-003217/input-fingerprint.json'
-docker compose run --rm -v "${results}:/opt/results:ro" spark bash -ec $job
+$job = '/opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/check_feature_parity.py /opt/results/FD001-20261212-003217/input-fingerprint.json'
+docker compose run --rm --no-deps -v "${results}:/opt/results:ro" spark bash -ec $job
 if ($LASTEXITCODE -ne 0) { throw 'Parité FD001 non confirmée.' }
 ```
 
@@ -158,15 +162,88 @@ $runs = [ordered]@{
     FD004 = 'FD004-20261212-001527'
 }
 $stamp = Get-Date -Format yyyyMMdd-HHmmss
-foreach ($dataset in $runs.Keys) {
+$jobs = foreach ($dataset in $runs.Keys) {
     $source = $runs[$dataset]
     $output = "thresholds-$stamp/$dataset"
-    $job = 'python3 -m pip install --no-cache-dir --target /tmp/ml-deps numpy==1.26.4; export PYTHONPATH=/tmp/ml-deps:$PYTHONPATH; /opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/tune_thresholds.py --dataset ' + $dataset + ' --run-dir /opt/results/' + $source + ' --output-dir /opt/results/' + $output
-    docker compose run --rm -v "${root}:/opt/results" spark bash -ec $job
-    if ($LASTEXITCODE -ne 0) { throw "Optimisation des seuils interrompue sur $dataset." }
+    "/opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/tune_thresholds.py --dataset $dataset --run-dir /opt/results/$source --output-dir /opt/results/$output"
 }
+docker compose run --rm --no-deps -v "${root}:/opt/results" spark bash -ec ($jobs -join '; ')
+if ($LASTEXITCODE -ne 0) { throw 'Optimisation des seuils interrompue.' }
 ```
 
 Pour chaque jeu, vérifier que `threshold-trials.csv` contient 68 lignes et que `threshold-comparison.csv` en contient huit. Comparer le rappel et les faux négatifs avant/après, puis contrôler les écarts de précision et de F1. En cas de différence avec la matrice archivée à 0,50, le script la signale et compare les seuils aux métriques recalculées sur les mêmes probabilités.
 
-L’exécution archivée a utilisé Spark 4.0.1 et des tables Hive locales reconstruites avec le code de préparation du projet. Les quatre manifestes d’entrée correspondent à ceux des exécutions sur l’infrastructure du projet. Les matrices à 0,50 ont été recalculées avec les modèles réentraînés et servent de référence pour l’effet du seuil. [Comparaison globale des seuils](../data/classification/seuils-validation/threshold-comparison.csv)
+Les résultats de référence de cette étape proviennent de l’exécution sur l’infrastructure du projet. Le comparatif global rassemble les 32 lignes des quatre fichiers avant/après. Les CSV détaillés conservent les 272 évaluations individuelles. [Résultats de validation des seuils](../data/classification/thresholds-20261212-094750/)
+
+## Évaluation finale sur le test NASA et comparaison globale
+
+Les choix ci-dessous proviennent des [résultats de validation des seuils](../data/classification/thresholds-20261212-094750/threshold-comparison.csv).
+
+| Jeu | Modèle spécialisé | Hyperparamètres | Seuil |
+|---|---|---|---:|
+| FD001 | GBT | `maxDepth=3, maxIter=20, stepSize=0.1` | 0,35 |
+| FD002 | Arbre de décision | `maxDepth=10, minInstancesPerNode=5` | 0,10 |
+| FD003 | GBT | `maxDepth=3, maxIter=20, stepSize=0.05` | 0,25 |
+| FD004 | Régression logistique | `maxIter=100, regParam=0, elasticNetParam=0` | 0,35 |
+
+Chaque spécialiste est réentraîné sur l’intégralité de la table d’entraînement de son jeu, après vérification de son empreinte. Le modèle global est une régression logistique fixée avant la mesure du test, avec les paramètres et le seuil de la régression logistique FD004. Il apprend sur l’union des quatre tables d’entraînement. Le jeu d’origine accompagne l’identifiant des moteurs dans l’union. Ces identifiants et la RUL réelle sont exclus du vecteur des 171 entrées.
+
+Les cinq modèles sont évalués sur les mêmes tableaux de test pour chaque jeu. La préparation calcule les variables à partir des cycles observés, puis conserve le dernier cycle par moteur et associe la RUL NASA. Chaque modèle prédit un risque si sa probabilité dépasse son seuil. Le bilan couvre 707 moteurs distincts sur les quatre jeux et conserve les métriques ainsi que les prédictions pour la visualisation.
+
+Depuis le dépôt, avec les huit tables Hive `w5_h30` disponibles, exécuter dans PowerShell.
+
+```powershell
+docker compose build spark
+if ($LASTEXITCODE -ne 0) { throw 'Construction Spark échouée.' }
+
+docker compose up -d --wait --wait-timeout 300 hive-metastore
+if ($LASTEXITCODE -ne 0) { throw 'Démarrage Hive échoué.' }
+
+$root = (Resolve-Path .\data\classification).Path
+$run = 'test-final-' + (Get-Date -Format yyyyMMdd-HHmmss)
+docker compose run --rm --no-deps -v "${root}:/opt/results" spark `
+    /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g `
+    /opt/project/scripts/11_classification/evaluate_final.py `
+    --results-dir /opt/results --output-dir "/opt/results/$run"
+if ($LASTEXITCODE -ne 0) { throw 'Évaluation finale interrompue.' }
+
+Import-Csv (Join-Path $root "$run/comparison.csv") |
+    Format-Table dataset, scope, model_name, threshold, recall, precision, f1_score, fn
+```
+
+Pour les sessions suivantes, reprendre avec le démarrage Hive lorsque l’image Spark est déjà à jour. Un seul conteneur et une seule session Spark traitent les quatre jeux. Le dossier horodaté contient `comparison.csv` (huit lignes) et quatre CSV de prédictions. Pour partager une exécution sur GitHub, ajouter le dossier de sortie correspondant à Git.
+
+L’évaluation archivée a été réalisée sous Spark 4.0.1 avec un catalogue Hive local. Les empreintes des quatre tables d’entraînement correspondent aux manifestes du projet. Les tables de test ont été reconstruites à partir des fichiers `test` et `RUL` de la copie publique épinglée de NASA C-MAPSS. [Source des données](https://github.com/edwardzjl/CMAPSSData/tree/ed40e40e38f95fcfb84a8f48972a3f22a46fbb1d)
+
+Les spécialistes détectent 140 des 159 moteurs à risque, soit un rappel global de 88,05 %. La régression logistique globale en détecte 134, soit 84,28 %. Sur FD002, son F1 est supérieur à celui de l’arbre spécialisé, avec un faux négatif de plus. [Comparatif final](../data/classification/test-final/comparison.csv) · [Prédictions par jeu](../data/classification/test-final/)
+
+## Publier l’évaluation finale dans Hive
+
+Le script de publication relit les CSV vérifiés, contrôle les effectifs par jeu et recalcule les matrices de confusion. Il alimente les tables Parquet `cmapss_ml_classification.model_metrics` et `model_predictions` définies dans le [contrat de résultats](11_contrat_resultats_ml.md). Le suffixe de `experiment_id` distingue les spécialistes du modèle global. Les durées restent nulles pour les CSV qui ne les enregistrent pas. Une relance avec le même identifiant et la même date vérifie les lignes déjà présentes et ajoute seulement les expériences absentes. Utiliser un identifiant distinct pour une nouvelle exécution.
+
+Depuis PowerShell avec Docker Desktop démarré, construire l’image Spark uniquement si elle doit être mise à jour. Créer les tables avec le SQL du projet, puis publier les CSV archivés. Pour une exécution personnelle, remplacer les valeurs de `$source`, `$run` et `$experimentDate` par celles de cette exécution.
+
+```powershell
+docker compose build spark
+if ($LASTEXITCODE -ne 0) { throw 'Construction Spark échouée.' }
+
+docker compose up -d --wait --wait-timeout 300 hive-server
+if ($LASTEXITCODE -ne 0) { throw 'Démarrage Hive échoué.' }
+
+Get-Content -Raw .\scripts\ml\create_hive_tables.sql |
+    docker compose exec -T hive-server beeline -u jdbc:hive2://localhost:10000/default -n hive -f /dev/stdin
+if ($LASTEXITCODE -ne 0) { throw 'Création des tables Hive échouée.' }
+
+$root = (Resolve-Path .\data\classification).Path
+$source = 'test-final'
+$run = 'nasa-test-final-20261212'
+$experimentDate = '2026-12-12T10:11:00Z'
+
+docker compose run --rm --no-deps -e HADOOP_USER_NAME=hive -v "${root}:/opt/results:ro" spark `
+    /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g `
+    /opt/project/scripts/11_classification/publish_final_to_hive.py `
+    --source "/opt/results/$source" --run-id $run --experiment-date $experimentDate
+if ($LASTEXITCODE -ne 0) { throw 'Publication Hive interrompue.' }
+```
+
+Le premier passage doit afficher **8 lignes de métriques** et **1 414 prédictions** vérifiées (707 moteurs évalués par deux modèles). Relancer la dernière commande doit conserver ces effectifs et indiquer zéro nouvelle expérience. L’export PostgreSQL peut ensuite s’appuyer sur ces tables Hive.
