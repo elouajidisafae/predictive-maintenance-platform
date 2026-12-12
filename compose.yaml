@@ -151,9 +151,11 @@ services:
         condition: service_healthy
     environment:
       SPARK_CONF_DIR: /opt/project/spark-conf
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - ./scripts:/opt/project/scripts:ro
       - ./docker/spark/conf:/opt/project/spark-conf:ro
+      - ./:/opt/project/root:ro
     entrypoint: [ "/bin/bash", "-lc" ]
     command: [ "sleep infinity" ]
 
