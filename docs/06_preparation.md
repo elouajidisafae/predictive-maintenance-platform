@@ -1,4 +1,15 @@
-# Étape 6 — Diagnostic de qualité FD001
+# Étape 6 — Diagnostic et préparation Parquet de FD001 à FD004
+
+La préparation isole la lecture des CSV de la suite du pipeline. Les tables typées sont réutilisées par les benchmarks et les calculs de fenêtres. Le [comparatif des formats](resultats-benchmarks/README.md) justifie le maintien de Parquet.
+
+Sur un poste alimenté, contrôler les tables et les emplacements avant toute écriture.
+
+```powershell
+docker compose exec -T hive-server beeline -u jdbc:hive2://localhost:10000/default -n hive -e "SHOW TABLES IN cmapss_prepared;"
+docker compose exec -T namenode hdfs dfs -ls /data/prepared/cmapss
+```
+
+Attendre trois tables par jeu et quatre répertoires. Ces listes vérifient la présence des sorties. La comparaison intégrale est faite lors de l’écriture. Si le diagnostic échoue, contrôler d’abord le jeu, les lignes brutes et les identifiants RUL. Ne pas dédupliquer ou imputer automatiquement les données NASA.
 
 Le diagnostic lit les trois tables Hive `cmapss_raw.fd001_train`, `cmapss_raw.fd001_test` et `cmapss_raw.fd001_rul` avec Spark SQL. Il contrôle les volumes, les valeurs nulles ou non finies, les doublons sur la paire moteur-cycle et la continuité des cycles à partir de 1. Pour la RUL de test, il vérifie l’unicité des moteurs, l’absence de valeurs négatives et la correspondance des identifiants avec la table de test. Les tables brutes sont consultées en lecture seule.
 

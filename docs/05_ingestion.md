@@ -1,4 +1,13 @@
-# Étape 5 — Ingestion de FD001
+# Étape 5 — Ingestion des quatre jeux NASA
+
+Sur une nouvelle installation, suivre le parcours FD001 puis le bloc paramétré pour chaque autre jeu. Le transfert utilise `-put -f` et peut remplacer une copie HDFS. Pour un environnement alimenté, vérifier directement le catalogue et les chemins sans relancer le transfert.
+
+```powershell
+docker compose exec -T namenode hdfs dfs -ls /data/raw/cmapss
+docker compose exec -T hive-server beeline -u jdbc:hive2://localhost:10000/default -n hive -e "SHOW TABLES IN cmapss_raw;"
+```
+
+Les quatre sous-répertoires correspondent aux quatre préfixes des tables. Chaque jeu fournit `train`, `test` et `rul`. Une ligne supplémentaire par fichier peut indiquer la présence d’un en-tête dans HDFS. Lors du premier contrôle Spark, le paramètre Hive de saut de ligne n’a pas suffi. Le [script de transfert](../scripts/05_ingestion/upload_fd001.ps1) enlève donc l’en-tête de la copie à charger et vérifie le contenu transféré.
 
 Les fichiers d’entrée et leurs contrôles sont décrits dans [l’étape 4](04_exploration.md).
 

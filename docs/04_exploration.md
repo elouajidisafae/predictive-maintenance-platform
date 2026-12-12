@@ -1,4 +1,16 @@
-# Exploration de NASA C-MAPSS FD001
+# Étape 4 — Exploration de NASA C-MAPSS, FD001 à FD004
+
+Extraire les douze fichiers TXT NASA directement dans `data/raw/`. Les fichiers bruts sont exclus de Git. Pour contrôler les quatre jeux à la suite, utiliser cette boucle à la place des exemples individuels ci-dessous.
+
+```powershell
+foreach ($ds in 'FD001','FD002','FD003','FD004') {
+    Get-Item "data/raw/train_$ds.txt","data/raw/test_$ds.txt","data/raw/RUL_$ds.txt" -ErrorAction Stop
+    python .\scripts\04_exploration\validate_fd001.py --dataset $ds --raw-dir .\data\raw
+    if ($LASTEXITCODE -ne 0) { throw "Validation interrompue pour $ds" }
+}
+```
+
+La vérification des douze TXT locaux retrouve 160 359 observations d’entraînement, 104 897 observations de test et 707 valeurs de RUL de test. Une trajectoire de test comporte plusieurs lignes pour une seule valeur finale de RUL. Les numéros de moteur recommencent dans chaque jeu.
 
 FD001 simule des trajectoires de moteurs d’avion sous une seule condition de fonctionnement, au niveau de la mer, avec un seul mode de dégradation, celui du compresseur haute pression (HPC). Les fichiers d’entraînement suivent chaque moteur jusqu’à la panne. Les trajectoires de test s’arrêtent avant la panne.
 

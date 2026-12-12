@@ -1,5 +1,7 @@
 # Étape 9 — Accès Parquet et HBase et effet du volume
 
+Pour exploiter les mesures existantes, utiliser [la synthèse des choix](resultats-benchmarks/README.md). La campagne d’accès et celle de scalabilité possèdent chacune leur propre facteur 1. Les conserver séparées. Les commandes Spark suivantes créent de nouveaux essais. Pour chaque autre jeu, remplacer `--dataset FD001` par `--dataset FD002`, puis FD003 et FD004 dans les deux commandes.
+
 Après le [contrôle HBase et ZooKeeper](03_infrastructure.md#hbase-et-zookeeper), le job lit la table préparée `cmapss_prepared.fd001_train`. Les deux systèmes reçoivent les mêmes lignes. Parquet conserve les colonnes typées et HBase stocke le contenu de chaque ligne en JSON dans la cellule `d:row`. La clé HBase est composée du numéro de moteur et du cycle, complétés par des zéros pour permettre les recherches par intervalle.
 
 Le job mesure l’écriture, la lecture d’un cycle précis, la lecture de l’historique d’un moteur et la lecture complète. Il compare toutes les valeurs relues à la source. Les écritures passent par Spark pour Parquet et par l’API REST en lots de 500 lignes pour HBase. Le temps HBase mesure la réponse du serveur à l’écriture, sans attendre une compaction. Les mesures comparent ces deux chemins applicatifs sur un poste à un nœud.
@@ -25,14 +27,17 @@ Pour le rapport, noter les ressources Docker, les volumes et les médianes. Le t
 
 ## Exporter les CSV pour le rapport
 
-Dans chaque exécution, repérer le chemin après `Benchmark results:`. Remplacer `<chemin HDFS des résultats>` par ce chemin complet. Pour le premier essai, utiliser le dossier `acces` et vérifier six mesures.
+Pour une nouvelle exécution, saisir le chemin complet affiché après `Benchmark results:`. Exporter dans un fichier temporaire distinct pour préserver les archives. Utiliser `acces` pour les six mesures du premier essai et `scalabilite` pour les dix-huit du second.
 
 ```powershell
-$results = '<chemin HDFS des résultats>'
-$destination = '.\docs\resultats-benchmarks\acces\FD001.csv'
-docker compose exec -T namenode hdfs dfs -cat "$results/part-*.csv" |
-    Set-Content -LiteralPath $destination -Encoding utf8
+$results = Read-Host 'Chemin HDFS du dossier results'
+$campagne = 'acces'
+$destination = Join-Path $env:TEMP "$campagne-$([guid]::NewGuid()).csv"
+$csv = docker compose exec -T namenode hdfs dfs -cat "$results/part-*.csv"
+if ($LASTEXITCODE -ne 0) { throw 'Lecture HDFS impossible' }
+$csv | Set-Content -LiteralPath $destination -Encoding utf8
+$destination
 (Import-Csv -LiteralPath $destination).Count
 ```
 
-Pour le second essai, utiliser son propre chemin HDFS et la destination `.\docs\resultats-benchmarks\scalabilite\FD001.csv`. Le compteur doit afficher 18. Les dossiers [accès](resultats-benchmarks/acces/README.md) et [scalabilité](resultats-benchmarks/scalabilite/README.md) indiquent les contrôles à reprendre pour le rapport.
+Comparer les résultats aux archives [accès](resultats-benchmarks/acces/README.md) et [scalabilité](resultats-benchmarks/scalabilite/README.md) uniquement à protocole et volume comparables.

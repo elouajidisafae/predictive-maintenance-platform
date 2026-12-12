@@ -16,11 +16,20 @@ Les fichiers NASA C-MAPSS (FD001 en premier) sont convertis en CSV et chargés d
 | `scripts/` | Scripts et SQL regroupés par étape du projet |
 | `powerbi/`, `tests/`, `docs/` | Rapports, tests et documentation |
 
-Les répertoires des étapes suivantes seront ajoutés au fil des livrables.
+Suivre les sections dans l’ordre. Les tests HDFS et Hive écrivent des données de contrôle et remplacent les précédentes. Pour inspecter un poste existant après configuration de `.env`, utiliser uniquement ces commandes.
+
+```powershell
+docker compose --profile "*" config --quiet
+docker compose --profile "*" ps -a
+docker compose exec -T namenode hdfs dfsadmin -report -live
+docker compose exec -T hive-server beeline -u jdbc:hive2://localhost:10000/default -n hive -e "SHOW DATABASES;"
+```
+
+Le profil Spark exécute des jobs ponctuels. Un conteneur Spark absent après une commande avec `--rm` est normal. En cas de démarrage incomplet, consulter `docker compose logs --tail 60 hive-metastore hive-server` et vérifier le DataNode avant de lancer une écriture. Les volumes locaux et le facteur de réplication 1 rendent cette installation adaptée à la démonstration sur un poste unique.
 
 ## PostgreSQL
 
-Un conteneur PostgreSQL 16 héberge `hive_metastore` et `maintenance_reporting`. Le script SQL crée les bases lors de la première initialisation du volume. Les prochains services du réseau Compose pourront joindre PostgreSQL via `postgres:5432`.
+À la première initialisation du volume PostgreSQL 16, [le script Docker](../docker/postgres/init/01-create-databases.sql) crée `hive_metastore` et `maintenance_reporting`. Le catalogue Hive utilise la première. Pour les résultats ML, [le script SQL de l’étape ML](../scripts/ml/sql/create_postgres_tables.sql) crée ensuite `predictive_maintenance`. C’est cette troisième base qu’il faut interroger pour les prédictions. Les services communiquent via `postgres:5432`. Conserver le mot de passe associé au volume existant.
 
 Depuis PowerShell, créer le fichier local `.env` s'il manque.
 

@@ -133,49 +133,42 @@ Le mode `--write-features` enchaîne l'ensemble des contrôles (10.1 à 10.4), v
 * `cmapss_features.<prefix>_train_features` → `hdfs://namenode:8020/data/features/cmapss/<prefix>/<prefix>_train_features`
 * `cmapss_features.<prefix>_test_features` → `hdfs://namenode:8020/data/features/cmapss/<prefix>/<prefix>_test_features`
 
-### Exécution sur Windows (PowerShell)
+### Contrôler les sorties existantes avant toute écriture
 
-1. **Préparer le dossier HDFS cible pour `FD001` :**
-   ```powershell
-   docker compose up -d --wait --wait-timeout 300 hive-metastore
-   docker compose exec -T namenode timeout 75 hdfs dfsadmin -safemode wait
-   docker compose exec -T namenode hdfs dfs -mkdir -p /data/features/cmapss/fd001
-   docker compose exec -T namenode hdfs dfs -chown spark /data/features/cmapss/fd001
-   ```
-
-2. **Générer et vérifier les tables Parquet `FD001` :**
-   ```powershell
-   docker compose run --rm spark /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g /opt/project/scripts/10_feature_engineering/build_features.py --dataset FD001 --write-features --window 5 --horizon 30
-   ```
-
-3. **Reproduire pour `FD002`, `FD003`, `FD004` (ou `ALL`) :**
-   ```powershell
-   $dataset = 'FD002'
-   $featuresDir = "/data/features/cmapss/$($dataset.ToLowerInvariant())"
-   docker compose exec -T namenode hdfs dfs -mkdir -p $featuresDir
-   docker compose exec -T namenode hdfs dfs -chown spark $featuresDir
-   docker compose run --rm spark /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g /opt/project/scripts/10_feature_engineering/build_features.py --dataset $dataset --write-features --window 5 --horizon 30
-   ```
-
-### Contrôles après relecture Hive (`FD001`)
-
-* `cmapss_features.fd001_train_features` : `20631` lignes, `100` moteurs avec `rul=0`, `0` valeur `NULL` / `NaN` / `Inf`, `175` colonnes.
-* `cmapss_features.fd001_test_features` : `100` lignes, `100` moteurs distincts avec `rul` valide, `0` valeur `NULL` / `NaN` / `Inf`, `175` colonnes.
-* Message final : `FD001 feature tables validation passed.` (code de sortie `0`).
-
-
-## Préserver les résultats précédents
-
-Si les anciennes tables existent avec 133 colonnes, le contrôle de schéma stoppe la commande. Créer un autre répertoire et écrire les nouvelles tables avec `--output-tag`. Le même mécanisme permet d’essayer une autre fenêtre ou un autre horizon dans une sortie distincte.
+Pour les pipelines intégrés, le préfixe est le nom du jeu en minuscules suivi de `_w5_h30`. Les versions sans suffixe peuvent coexister. Le contrôle suivant consulte le catalogue et les répertoires existants.
 
 ```powershell
-$featuresDir = '/data/features/cmapss/fd001_w5_h30'
-docker compose exec -T namenode hdfs dfs -mkdir -p $featuresDir
-docker compose exec -T namenode hdfs dfs -chown spark $featuresDir
-docker compose run --rm spark /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g /opt/project/scripts/10_feature_engineering/build_features.py --dataset FD001 --window 5 --horizon 30 --write-features --output-tag w5_h30
+docker compose exec -T hive-server beeline -u jdbc:hive2://localhost:10000/default -n hive -e "SHOW TABLES IN cmapss_features; DESCRIBE cmapss_features.fd001_w5_h30_train_features;"
+docker compose exec -T namenode hdfs dfs -ls /data/features/cmapss
 ```
 
-Les tables portent alors les noms `fd001_w5_h30_train_features` et `fd001_w5_h30_test_features`. Pour l’entraînement, lire les tables correspondant au paramétrage de l’expérience et utiliser les colonnes décrites dans le [contrat commun des résultats ML](11_contrat_resultats_ml.md).
+Repérer les quatre paires de tables avec suffixe. Les 175 colonnes par jeu correspondent à 171 entrées (3 réglages, 21 capteurs, 147 variables temporelles), deux clés et deux cibles. Les contrôles de structure ne suffisent pas à prouver que les valeurs correspondent aux entraînements historiques. Pour FD001, voir le [contrôle des empreintes](11_classification.md). Pour les quatre jeux, voir la [vérification des entrées de régression](12_integration_regression.md).
+
+### Création sur une installation neuve
+
+Le tag `w5_h30` associe une fenêtre de cinq cycles à un horizon de trente cycles. Il évite le conflit avec les anciennes tables à 133 colonnes. Un schéma incompatible arrête le script. À schéma compatible, l’écriture utilise `overwrite`. Le bloc ci-dessous refuse donc de réutiliser un répertoire déjà présent. En cas d’arrêt partiel, inspecter le catalogue et HDFS avant de reprendre uniquement les jeux absents.
+
+```powershell
+docker compose up -d --wait --wait-timeout 300 hive-metastore
+if ($LASTEXITCODE -ne 0) { throw 'Metastore indisponible' }
+docker compose exec -T namenode timeout 75 hdfs dfsadmin -safemode wait
+if ($LASTEXITCODE -ne 0) { throw 'HDFS indisponible en écriture' }
+foreach ($ds in 'FD001','FD002','FD003','FD004') {
+    $dir = "/data/features/cmapss/$($ds.ToLowerInvariant())_w5_h30"
+    docker compose exec -T namenode hdfs dfs -mkdir -p /data/features/cmapss
+    if ($LASTEXITCODE -ne 0) { throw 'Répertoire parent inaccessible' }
+    docker compose exec -T namenode hdfs dfs -mkdir $dir
+    if ($LASTEXITCODE -ne 0) { throw "Création refusée ou chemin existant $dir" }
+    docker compose exec -T namenode hdfs dfs -chown spark $dir
+    if ($LASTEXITCODE -ne 0) { throw "Droits HDFS à vérifier pour $dir" }
+    docker compose run --rm spark /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g /opt/project/scripts/10_feature_engineering/build_features.py --dataset $ds --window 5 --horizon 30 --write-features --output-tag w5_h30
+    if ($LASTEXITCODE -ne 0) { throw "Échec du traitement $ds" }
+}
+```
+
+### Relecture et passage au ML
+
+Pour FD001, le contrôle attend 20 631 cycles d’entraînement dont 100 fins de trajectoire à RUL nulle, 100 moteurs de test distincts et aucune valeur manquante ou non finie. Le message final attendu est `FD001 feature tables validation passed.`. Les 104 897 cycles de test des quatre jeux servent à construire les historiques. Seule la dernière observation par moteur est retenue pour les 707 évaluations NASA. La répartition par jeu suit le [contrat commun](11_contrat_resultats_ml.md).
 
 | Jeu | Lignes d’entraînement attendues | Lignes de test attendues |
 |---|---:|---:|

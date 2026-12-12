@@ -6,3 +6,35 @@ __pycache__/
 /apps/web/node_modules/
 /apps/web/dist/
 /data/visualisation/
+
+# Secrets locaux et variantes de configuration
+.env
+.env.*
+!.env.example
+*.key
+*.p12
+*.pfx
+
+# Environnements et caches locaux
+.venv/
+.venv-*/
+venv/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.tsbuildinfo
+
+# Sorties Spark locales et sauvegardes des modèles HDFS
+/.sparkStaging/
+/spark-warehouse/
+/metastore_db/
+/derby.log
+/data/models/
+
+# Rapports de travail Power BI, conservés sur le poste
+/powerbi/*.pbix
+/powerbi/*.pbit
+/powerbi/**/.pbi/localSettings.json
+/powerbi/**/.pbi/cache.abf
+~$*

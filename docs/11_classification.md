@@ -1,5 +1,41 @@
 # Étape 11 — Classification du risque de panne
 
+## Choisir le parcours
+
+- **Lire les résultats historiques** — consulter la [synthèse méthodologique](synthese-classification.md) et les [archives classées par phase](../data/README.md). Les commandes ci-dessous lisent les CSV sans Spark.
+- **Restaurer les résultats sur un poste neuf** — créer les tables du [contrat ML](11_contrat_resultats_ml.md), publier les deux comparatifs NASA avec leurs identifiants respectifs, puis les archives de validation. Pour PostgreSQL, exporter uniquement le second comparatif. La restauration des résultats ne nécessite aucun ajustement.
+- **Reproduire les expérimentations** — les sections d’entraînement et d’optimisation décrivent le protocole original. Les lecteurs de référence utilisent des noms d’exécutions figés. Une nouvelle campagne doit garder ses propres dossiers et configurations. Une nouvelle exécution ne remplace pas automatiquement les références consommées par les scripts.
+
+### Contrôle local des trois phases
+
+```powershell
+$base = 'data/classification'
+Get-ChildItem "$base/02_hyperparametres" -Directory | ForEach-Object {
+    $trials = Import-Csv -LiteralPath (Join-Path $_.FullName 'trials.csv')
+    "$($_.Name)  $($trials.Count) essais"
+}
+$seuils = Get-ChildItem "$base/03_seuils" -Recurse -Filter 'threshold-trials.csv'
+@(Import-Csv -LiteralPath $seuils.FullName).Count
+Import-Csv "$base/04_validation_globale/global-validation/finalists.csv" |
+    Format-Table model_name,threshold,recall,precision,f1_score,fn
+$test = Import-Csv "$base/05_evaluations_finales/global-test-final/comparison.csv"
+$test | Group-Object scope | ForEach-Object {
+    $_.Name
+    $_.Group | Measure-Object -Property tp,fn,fp,tn -Sum | Select-Object Property,Sum
+}
+```
+
+Les 92 configurations spécialisées, les 272 évaluations de seuil et les 16 évaluations globales concernent la validation sur des cycles. Les quatre finalistes globaux proviennent de ces 16 évaluations. Les 32 lignes détaillées par jeu ne représentent pas 32 entraînements supplémentaires.
+
+Sur le **test NASA historique**, chaque moteur ne contribue qu’une fois par approche. La somme des matrices par jeu donne les résultats suivants, également vérifiés à partir des prédictions individuelles.
+
+| Approche | VP | FN | FP | VN | Rappel | Précision |
+|---|---:|---:|---:|---:|---:|---:|
+| Spécialistes | 140 | 19 | 30 | 518 | 88,05 % | 82,35 % |
+| GBT global | 142 | 17 | 27 | 521 | 89,31 % | 84,02 % |
+
+Les deux gains observés sont deux risques détectés en plus et trois fausses alertes en moins. Le seuil global de 0,35 avait été choisi sur validation. Le test ne sert pas à le modifier. Pour le réentraînement de sauvegarde, le GBT retrouve 141 cas à risque. Les écarts par jeu figurent en fin de guide.
+
 La première expérience entraîne une régression logistique Spark ML pour prédire `failure_risk`. La classe positive indique une RUL réelle de **30 cycles ou moins**. Le seuil de décision du modèle est une probabilité de **0,5**. Il intervient après le calcul des probabilités.
 
 ## Préparer la session Spark
@@ -110,15 +146,15 @@ Depuis PowerShell, à la racine du dépôt, monter un dossier local pour conserv
 docker compose up -d --wait --wait-timeout 300 hive-metastore
 if ($LASTEXITCODE -ne 0) { throw 'Le démarrage de Hive a échoué.' }
 
-$outputRoot = Join-Path (Get-Location).Path 'data\classification'
+$outputRoot = Join-Path (Get-Location).Path 'data\classification\02_hyperparametres'
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
 $runName = "fd001-tuning-$(Get-Date -Format yyyyMMdd-HHmmss)"
 $job = '/opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/tune_classifiers.py --output-dir /opt/results/' + $runName
 docker compose run --rm --no-deps -v "${outputRoot}:/opt/results" spark bash -ec $job
-if ($LASTEXITCODE -ne 0) { throw 'L’optimisation FD001 a échoué.' }
+if ($LASTEXITCODE -ne 0) { throw 'Échec de l''optimisation FD001.' }
 ```
 
-Le dossier `data/classification/<nom-exécution>` doit contenir `trials.csv` avec 23 lignes et `comparison.csv` avec huit lignes, une référence et une sélection par modèle. Les CSV contiennent les paramètres, les empreintes des partitions, les durées, les cellules de la matrice de confusion et les métriques de validation. Chaque CSV est mis à jour par remplacement atomique au cours du traitement. En cas d’arrêt, les lignes déjà écrites restent consultables.
+Le dossier `data/classification/02_hyperparametres/<nom-exécution>` doit contenir `trials.csv` avec 23 lignes et `comparison.csv` avec huit lignes, une référence et une sélection par modèle. Les CSV contiennent les paramètres, les empreintes des partitions, les durées, les cellules de la matrice de confusion et les métriques de validation. Chaque CSV est mis à jour par remplacement atomique au cours du traitement. En cas d’arrêt, les lignes déjà écrites restent consultables.
 
 ### Provenance de l’exécution initiale
 
@@ -128,7 +164,7 @@ Les partitions obtenues contiennent 16 342 lignes pour 80 moteurs d’entraînem
 
 ### Vérifier la parité avec la table Hive du projet
 
-Le [manifeste FD001](../data/classification/FD001-20261212-003217/input-fingerprint.json) de l’exécution sur Hive est identique au manifeste calculé à partir du Parquet de l’exécution initiale. Il contient une empreinte des clés triées et une empreinte pour chaque colonne d’entrée et pour `failure_risk`. Le script contrôle aussi l’ordre des variables, l’unicité des clés et les valeurs invalides. Les empreintes des variables portent sur les valeurs encodées en double précision, sans arrondi. Toute divergence bloque la comparaison et indique les colonnes concernées lorsque les clés correspondent.
+Le [manifeste FD001](../data/classification/02_hyperparametres/FD001-20261212-003217/input-fingerprint.json) de l’exécution sur Hive est identique au manifeste calculé à partir du Parquet de l’exécution initiale. Il contient une empreinte des clés triées et une empreinte pour chaque colonne d’entrée et pour `failure_risk`. Le script contrôle aussi l’ordre des variables, l’unicité des clés et les valeurs invalides. Les empreintes des variables portent sur les valeurs encodées en double précision, sans arrondi. Toute divergence bloque la comparaison et indique les colonnes concernées lorsque les clés correspondent.
 
 Depuis le dépôt sur le poste qui héberge les tables Hive, monter le dossier des résultats en lecture seule et exécuter le contrôle.
 
@@ -137,7 +173,7 @@ $results = (Resolve-Path .\data\classification).Path
 docker compose up -d --wait --wait-timeout 300 hive-metastore
 if ($LASTEXITCODE -ne 0) { throw 'Le démarrage de Hive a échoué.' }
 
-$job = '/opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/check_feature_parity.py /opt/results/FD001-20261212-003217/input-fingerprint.json'
+$job = '/opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/check_feature_parity.py /opt/results/02_hyperparametres/FD001-20261212-003217/input-fingerprint.json'
 docker compose run --rm --no-deps -v "${results}:/opt/results:ro" spark bash -ec $job
 if ($LASTEXITCODE -ne 0) { throw 'Parité FD001 non confirmée.' }
 ```
@@ -164,8 +200,8 @@ $runs = [ordered]@{
 $stamp = Get-Date -Format yyyyMMdd-HHmmss
 $jobs = foreach ($dataset in $runs.Keys) {
     $source = $runs[$dataset]
-    $output = "thresholds-$stamp/$dataset"
-    "/opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/tune_thresholds.py --dataset $dataset --run-dir /opt/results/$source --output-dir /opt/results/$output"
+    $output = "03_seuils/thresholds-$stamp/$dataset"
+    "/opt/spark/bin/spark-submit --master local[2] --driver-memory 1g /opt/project/scripts/11_classification/tune_thresholds.py --dataset $dataset --run-dir /opt/results/02_hyperparametres/$source --output-dir /opt/results/$output"
 }
 docker compose run --rm --no-deps -v "${root}:/opt/results" spark bash -ec ($jobs -join '; ')
 if ($LASTEXITCODE -ne 0) { throw 'Optimisation des seuils interrompue.' }
@@ -173,11 +209,11 @@ if ($LASTEXITCODE -ne 0) { throw 'Optimisation des seuils interrompue.' }
 
 Pour chaque jeu, vérifier que `threshold-trials.csv` contient 68 lignes et que `threshold-comparison.csv` en contient huit. Comparer le rappel et les faux négatifs avant/après, puis contrôler les écarts de précision et de F1. En cas de différence avec la matrice archivée à 0,50, le script la signale et compare les seuils aux métriques recalculées sur les mêmes probabilités.
 
-Les résultats de référence de cette étape proviennent de l’exécution sur l’infrastructure du projet. Le comparatif global rassemble les 32 lignes des quatre fichiers avant/après. Les CSV détaillés conservent les 272 évaluations individuelles. [Résultats de validation des seuils](../data/classification/thresholds-20261212-094750/)
+Les résultats de référence de cette étape proviennent de l’exécution sur l’infrastructure du projet. Le comparatif global rassemble les 32 lignes des quatre fichiers avant/après. Les CSV détaillés conservent les 272 évaluations individuelles. [Résultats de validation des seuils](../data/classification/03_seuils/thresholds-20261212-094750/)
 
 ## Évaluation finale sur le test NASA et comparaison globale
 
-Les choix ci-dessous proviennent des [résultats de validation des seuils](../data/classification/thresholds-20261212-094750/threshold-comparison.csv).
+Les choix ci-dessous proviennent des [résultats de validation des seuils](../data/classification/03_seuils/thresholds-20261212-094750/threshold-comparison.csv).
 
 | Jeu | Modèle spécialisé | Hyperparamètres | Seuil |
 |---|---|---|---:|
@@ -200,7 +236,7 @@ docker compose up -d --wait --wait-timeout 300 hive-metastore
 if ($LASTEXITCODE -ne 0) { throw 'Démarrage Hive échoué.' }
 
 $root = (Resolve-Path .\data\classification).Path
-$run = 'test-final-' + (Get-Date -Format yyyyMMdd-HHmmss)
+$run = '05_evaluations_finales/test-final-' + (Get-Date -Format yyyyMMdd-HHmmss)
 docker compose run --rm --no-deps -v "${root}:/opt/results" spark `
     /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g `
     /opt/project/scripts/11_classification/evaluate_final.py `
@@ -215,7 +251,7 @@ Pour les sessions suivantes, reprendre avec le démarrage Hive lorsque l’image
 
 L’évaluation archivée a été réalisée sous Spark 4.0.1 avec un catalogue Hive local. Les empreintes des quatre tables d’entraînement correspondent aux manifestes du projet. Les tables de test ont été reconstruites à partir des fichiers `test` et `RUL` de la copie publique épinglée de NASA C-MAPSS. [Source des données](https://github.com/edwardzjl/CMAPSSData/tree/ed40e40e38f95fcfb84a8f48972a3f22a46fbb1d)
 
-Les spécialistes détectent 140 des 159 moteurs à risque, soit un rappel global de 88,05 %. La régression logistique globale en détecte 134, soit 84,28 %. Sur FD002, son F1 est supérieur à celui de l’arbre spécialisé, avec un faux négatif de plus. [Comparatif final](../data/classification/test-final/comparison.csv) · [Prédictions par jeu](../data/classification/test-final/)
+Les spécialistes détectent 140 des 159 moteurs à risque, soit un rappel global de 88,05 %. La régression logistique globale en détecte 134, soit 84,28 %. Sur FD002, son F1 est supérieur à celui de l’arbre spécialisé, avec un faux négatif de plus. [Comparatif final](../data/classification/05_evaluations_finales/test-final/comparison.csv) · [Prédictions par jeu](../data/classification/05_evaluations_finales/test-final/)
 
 ## Publier l’évaluation finale dans Hive
 
@@ -230,14 +266,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Construction Spark échouée.' }
 docker compose up -d --wait --wait-timeout 300 hive-server
 if ($LASTEXITCODE -ne 0) { throw 'Démarrage Hive échoué.' }
 
-Get-Content -Raw .\scripts\ml\create_hive_tables.sql |
+Get-Content -Raw .\scripts\ml\sql\create_hive_tables.sql |
     docker compose exec -T hive-server beeline -u jdbc:hive2://localhost:10000/default -n hive -f /dev/stdin
 if ($LASTEXITCODE -ne 0) { throw 'Création des tables Hive échouée.' }
 
 $root = (Resolve-Path .\data\classification).Path
-$source = 'test-final'
+$source = '05_evaluations_finales/test-final'
 $run = 'nasa-test-final-20261212'
-$experimentDate = '2026-12-12T10:11:00Z'
+$experimentDate = '2026-12-12T10:11:00+00:00'
 
 docker compose run --rm --no-deps -e HADOOP_USER_NAME=hive -v "${root}:/opt/results:ro" spark `
     /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g `
@@ -246,7 +282,21 @@ docker compose run --rm --no-deps -e HADOOP_USER_NAME=hive -v "${root}:/opt/resu
 if ($LASTEXITCODE -ne 0) { throw 'Publication Hive interrompue.' }
 ```
 
-Le premier passage doit afficher **8 lignes de métriques** et **1 414 prédictions** vérifiées (707 moteurs évalués par deux modèles). Relancer la dernière commande doit conserver ces effectifs et indiquer zéro nouvelle expérience. L’export PostgreSQL peut ensuite s’appuyer sur ces tables Hive.
+Le premier passage doit afficher **8 lignes de métriques** et **1 414 prédictions** vérifiées (707 moteurs évalués par deux modèles). Relancer la dernière commande doit conserver ces effectifs et indiquer zéro nouvelle expérience. Le suffixe UTC explicite `+00:00` évite le rejet de `Z` par la version de `datetime.fromisoformat` du conteneur.
+
+### Restaurer le second comparatif, référence de PostgreSQL
+
+Sur une installation neuve, après création des tables, utiliser le dossier GBT et le second identifiant ensemble. L’horodatage correspond aux huit métriques historiques contrôlées dans PostgreSQL. Les prédictions spécialisées sont communes aux deux comparatifs. Ne pas additionner les deux lots.
+
+```powershell
+$root = (Resolve-Path .\data\classification).Path
+docker compose run --rm --no-deps -e HADOOP_USER_NAME=hive -e TZ=UTC -v "${root}:/opt/results:ro" spark `
+    /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g `
+    /opt/project/scripts/11_classification/publish_final_to_hive.py `
+    --source /opt/results/05_evaluations_finales/global-test-final `
+    --run-id nasa-test-global-gbt-20261212 --experiment-date '2026-12-12T10:38:42+00:00'
+if ($LASTEXITCODE -ne 0) { throw 'Publication du comparatif GBT interrompue.' }
+```
 
 ## Comparer quatre modèles globaux avec une recherche réduite
 
@@ -264,13 +314,69 @@ if ($LASTEXITCODE -ne 0) { throw 'Démarrage Hive échoué.' }
 
 $root = (Resolve-Path .\data\classification).Path
 $run = 'global-reduit-' + (Get-Date -Format yyyyMMdd-HHmmss)
-$validate = "/opt/spark/bin/spark-submit --master local[2] --driver-memory 2g /opt/project/scripts/11_classification/tune_global_classifier.py --results-dir /opt/results --output-dir /opt/results/$run/validation"
-$test = "/opt/spark/bin/spark-submit --master local[2] --driver-memory 2g /opt/project/scripts/11_classification/evaluate_final.py --results-dir /opt/results --global-selection /opt/results/$run/validation/selected-model.json --output-dir /opt/results/$run/test"
+$validate = "/opt/spark/bin/spark-submit --master local[2] --driver-memory 2g /opt/project/scripts/11_classification/tune_global_classifier.py --results-dir /opt/results --output-dir /opt/results/04_validation_globale/$run"
+$test = "/opt/spark/bin/spark-submit --master local[2] --driver-memory 2g /opt/project/scripts/11_classification/evaluate_final.py --results-dir /opt/results --global-selection /opt/results/04_validation_globale/$run/selected-model.json --output-dir /opt/results/05_evaluations_finales/$run"
 docker compose run --rm --no-deps -v "${root}:/opt/results" spark bash -ec ($validate + '; ' + $test)
 if ($LASTEXITCODE -ne 0) { throw 'Comparaison du modèle global interrompue.' }
 
-Import-Csv (Join-Path $root "$run/test/comparison.csv") |
+Import-Csv (Join-Path $root "05_evaluations_finales/$run/comparison.csv") |
     Format-Table dataset, scope, model_name, threshold, recall, precision, f1_score, fn
 ```
 
-L’exécution de référence utilise Spark 4.0.1 et un catalogue Hive local avec les empreintes d’entraînement vérifiées. Les 16 évaluations des seuils et les matrices par jeu sont archivées. La configuration retenue est le GBT de profondeur 5, avec 50 itérations et un pas de 0,1, au seuil de 0,35. [Résultats de validation](../data/classification/global-validation/) · [Comparaison finale et prédictions par jeu](../data/classification/global-test-final/)
+L’exécution de référence utilise Spark 4.0.1 et un catalogue Hive local avec les empreintes d’entraînement vérifiées. Les 16 évaluations des seuils et les matrices par jeu sont archivées. La configuration retenue est le GBT de profondeur 5, avec 50 itérations et un pas de 0,1, au seuil de 0,35. [Résultats de validation](../data/classification/04_validation_globale/global-validation/) · [Comparaison finale et prédictions par jeu](../data/classification/05_evaluations_finales/global-test-final/)
+
+## Publier les archives de validation dans Hive
+
+Depuis la racine du dépôt, avec Hive et HDFS actifs et le [schéma à 23 colonnes](11_contrat_resultats_ml.md) installé, exécuter en PowerShell une seule publication à la fois.
+
+```powershell
+$root = (Resolve-Path .\data\classification).Path
+docker compose run --rm --no-deps -e HADOOP_USER_NAME=hive -v "${root}:/opt/results:ro" spark `
+    /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 1g `
+    /opt/project/scripts/11_classification/publish_experiments_to_hive.py --results-dir /opt/results
+if ($LASTEXITCODE -ne 0) { throw 'Publication Hive interrompue.' }
+```
+
+Le script suit `source_run` depuis `thresholds-20261212-094750` et lit aussi `global-validation`. Le préfixe de l’identifiant distingue les phases. Les quatre modèles globaux partagent chacun un identifiant entre les scores agrégés et les détails par jeu. `is_best` indique la sélection par algorithme à chaque phase selon les comparatifs et les finalistes. Le gagnant global reste défini dans `selected-model.json`. Le champ `optimization` vaut `after` pour la campagne, références incluses. Les dates sans heure UTC établie et les AUC absentes restent NULL.
+
+Le 12 décembre 2026, Spark a vérifié 412 lignes de tuning (92 + 272 + 16 + 32) pour 112 expériences et 108 chronométrages (92 + 16). Les quatre entraînements globaux sans temps archivé ne produisent aucun benchmark. La seconde exécution a confirmé les mêmes lignes avec zéro nouvelle expérience dans les deux tables. Le contrôle compare toutes les colonnes dans les deux sens avec `exceptAll`. Une expérience partielle ou différente interrompt la publication avant écriture.
+
+## Sauvegarde des cinq modèles finaux sur HDFS
+
+Le 12 décembre 2026, le traitement a vérifié les quatre empreintes complètes, les configurations et les seuils avant cinq ajustements sur les trajectoires complètes. Le GBT global utilise 160 359 lignes. Aucun essai de sélection n’a été répété. Référence du code de départ `2f5aadb` avec le script local non commité. Le champ `git_head` désigne ce point de départ.
+
+Dossier HDFS `/data/models/classification/w5_h30/final-20261212/{fd001,fd002,fd003,fd004,global}/`. Chaque sous-dossier contient le modèle Spark ML natif dans `model/`, le contrat d’entrée dans `manifest.json` et la comparaison par jeu dans `verification.json`. À l’inférence, assembler les 171 colonnes dans l’ordre du manifeste et appliquer strictement `probability[1] > threshold`. La prédiction par défaut de Spark ignore ce seuil métier.
+
+Préparation initiale du nouveau dossier uniquement, avec le compte du traitement Hive.
+
+```powershell
+docker compose exec -T namenode hdfs dfs -mkdir -p /data/models/classification/w5_h30
+if ($LASTEXITCODE -ne 0) { throw 'HDFS mkdir' }
+docker compose exec -T namenode hdfs dfs -chown hive /data/models/classification/w5_h30
+docker compose exec -T namenode hdfs dfs -ls /data/models/classification
+```
+
+Contrôle des modèles existants sans entraînement, depuis la racine du dépôt. La commande publie les temps de la première exécution sous les identifiants `model-save:final-20261212:...` après confirmation des rapports. Elle ne remplace aucune mesure antérieure. Pour reproduire la création initiale dans un environnement vierge, retirer `--verify-only`. Conserver le même identifiant lors d’une reprise et ne jamais écraser un modèle sans manifeste.
+
+```powershell
+$root = (Resolve-Path .\data\classification).Path
+docker compose run --rm --no-deps -e HADOOP_USER_NAME=hive -v "${root}:/opt/results:ro" spark `
+    /opt/spark/bin/spark-submit --master 'local[2]' --driver-memory 2g `
+    /opt/project/scripts/11_classification/save_final_models.py --results-dir /opt/results --run-id final-20261212 --commit 2f5aadbc54db311dce56ba1bae40c0a68c109012 --verify-only
+if ($LASTEXITCODE -ne 0) { throw 'Sauvegarde interrompue.' }
+```
+
+### Comparaison aux CSV global-test-final
+
+| Jeu | Classes différentes, spécialiste | Classes différentes, GBT global |
+|---|---:|---:|
+| FD001 | 0 | 5 |
+| FD002 | 14 | 7 |
+| FD003 | 2 | 1 |
+| FD004 | 0 | 3 |
+
+Sur 159 cas à risque, les spécialistes retrouvent 140 cas au total et le GBT global 141 contre 142 dans l’archive. L’écart maximal de probabilité atteint 0,9144 pour FD002 spécialisé. Les empreintes couvrent les valeurs triées d’entraînement, sans garantir le partitionnement physique. La cause des différences reste indéterminée. Les résultats historiques gardent leur propre identité et ne doivent pas être attribués aux modèles sauvegardés.
+
+Le premier contrôle a bloqué la publication à cause des différences avec les CSV. La reprise compare les effectifs, nombres de classes différentes, erreurs maximales et écarts de métriques du rapport. Une différence d’arrondi de l’ordre de 10⁻¹⁶ sur l’AUC entre lectures a nécessité une tolérance de 10⁻¹² pour cette seule métrique. Le temps de prédiction inclut la collecte des probabilités et classes sur vecteurs préparés, hors calcul des métriques. Pour le modèle global, c’est la somme des quatre durées.
+
+Spark a confirmé cinq nouveaux benchmarks dans Hive. Durées d’entraînement en secondes pour FD001 à FD004 puis GLOBAL — 17,544 / 7,338 / 7,164 / 12,391 / 105,671. Les métriques et prédictions historiques sont restées intactes.

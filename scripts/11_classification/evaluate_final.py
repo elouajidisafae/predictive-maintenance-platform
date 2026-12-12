@@ -30,7 +30,7 @@ SEED = 42
 def check_source(results, dataset, config, train):
     # Hyperparameters come from the archived search. Thresholds come from the
     # user's final validation table, which supersedes the earlier local run.
-    with (results / "thresholds-20261212-094750" / dataset / "threshold-comparison.csv").open(
+    with (results / "03_seuils" / "thresholds-20261212-094750" / dataset / "threshold-comparison.csv").open(
         encoding="utf-8-sig", newline=""
     ) as stream:
         name, trial, params, threshold = config
@@ -38,7 +38,7 @@ def check_source(results, dataset, config, train):
                    if row["stage"] == "selected" and row["model_name"] == name]
     if (frozen["trial_id"], json.loads(frozen["params"]), float(frozen["threshold"])) != (trial, params, threshold):
         raise ValueError(f"{dataset}: frozen model differs from the threshold archive")
-    source = results / frozen["source_run"]
+    source = results / "02_hyperparametres" / frozen["source_run"]
     with (source / "comparison.csv").open(encoding="utf-8-sig", newline="") as stream:
         selected = [row for row in csv.DictReader(stream)
                     if row["stage"] == "selected" and row["model_name"] == name]
@@ -126,7 +126,7 @@ def evaluate_selected_global(spark, results, output, selection):
     model = build_estimator(config[0], SEED, config[2]).fit(pooled)
 
     output.mkdir(parents=True, exist_ok=False)
-    archive = results / "test-final"
+    archive = results / "05_evaluations_finales" / "test-final"
     with (archive / "comparison.csv").open(encoding="utf-8-sig", newline="") as stream:
         specialists = {row["dataset"]: row for row in csv.DictReader(stream)
                        if row["scope"] == "specialized"}

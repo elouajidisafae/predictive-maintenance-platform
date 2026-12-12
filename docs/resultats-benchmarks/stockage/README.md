@@ -28,13 +28,16 @@ Les CSV FD001 à FD003 ont été reconstitués à partir des neuf lignes de mesu
 | FD003 | [FD003.csv](FD003.csv) | `3b7af1c2bfa849038f7712063f73afa8` |
 | FD004 | [FD004.csv](FD004.csv) | Chemin affiché à la fin du benchmark |
 
-Pour exporter un nouvel essai FD004, remplace `<identifiant>` par celui de l’essai FD004. Le compteur doit afficher 9.
+Pour exporter un nouvel essai FD004 sans remplacer la référence, saisir l’identifiant du nouvel essai. Le compteur doit afficher 9.
 
 ```powershell
-$results = '/data/benchmarks/cmapss/fd004/<identifiant>/results'
-docker compose exec -T namenode hdfs dfs -cat "$results/part-*.csv" |
-    Set-Content -LiteralPath .\docs\resultats-benchmarks\stockage\FD004.csv -Encoding utf8
-(Import-Csv -LiteralPath .\docs\resultats-benchmarks\stockage\FD004.csv).Count
+$id = Read-Host 'Identifiant HDFS FD004'
+$destination = Join-Path $env:TEMP "stockage-FD004-$([guid]::NewGuid()).csv"
+$csv = docker compose exec -T namenode hdfs dfs -cat "/data/benchmarks/cmapss/fd004/$id/results/part-*.csv"
+if ($LASTEXITCODE -ne 0) { throw 'Lecture HDFS impossible' }
+$csv | Set-Content -LiteralPath $destination -Encoding utf8
+$destination
+(Import-Csv -LiteralPath $destination).Count
 ```
 
 [Protocole et commandes](../../07_benchmark_stockage.md)

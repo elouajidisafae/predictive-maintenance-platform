@@ -1,0 +1,33 @@
+﻿run_id,run_timestamp,approach,train_dataset,test_dataset,model,base_val_rmse,tuned_val_rmse,base_test_rmse,tuned_test_rmse,delta_test_rmse,tuned_test_mae,tuned_test_r2,tune_sec,pred_sec,is_selected,selected_params
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD001,LinearRegression,58.07,58.07,37.37,37.37,0,29.86,0.191,130.2,1.1,f,
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD002,LinearRegression,58.07,58.07,33.39,33.39,0,26.91,0.615,130.2,0.81,f,
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD003,LinearRegression,58.07,58.07,54.36,54.36,0,45.47,-0.725,130.2,0.64,f,
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD004,LinearRegression,58.07,58.07,44.31,44.31,0,35.26,0.339,130.2,0.7,f,
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD001,DecisionTreeRegressor,60.74,58.97,35.63,36.46,0.83,27.1,0.23,133.6,0.81,f,
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD002,DecisionTreeRegressor,60.74,58.97,42.79,36.67,-6.12,27.45,0.535,133.6,0.93,f,
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD003,DecisionTreeRegressor,60.74,58.97,48.47,49.07,0.6,35.69,-0.405,133.6,0.9,f,
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD004,DecisionTreeRegressor,60.74,58.97,45.82,41.56,-4.26,31.03,0.419,133.6,1.66,f,
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD001,RandomForestRegressor,59.91,55.52,33.18,33.15,-0.02,24.38,0.364,607.6,0.8,t,"{""maxDepth"": 10, ""numTrees"": 30}"
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD002,RandomForestRegressor,59.91,55.52,38.54,31.42,-7.11,23.42,0.659,607.6,1.39,t,"{""maxDepth"": 10, ""numTrees"": 30}"
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD003,RandomForestRegressor,59.91,55.52,46.59,48.29,1.7,33.88,-0.361,607.6,0.84,t,"{""maxDepth"": 10, ""numTrees"": 30}"
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD004,RandomForestRegressor,59.91,55.52,41.01,38.34,-2.67,28.47,0.506,607.6,1.03,t,"{""maxDepth"": 10, ""numTrees"": 30}"
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD001,GBTRegressor,56.85,55.73,37.11,35.79,-1.32,26.91,0.258,379.4,0.89,f,
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD002,GBTRegressor,56.85,55.73,35.19,33.76,-1.44,26.11,0.606,379.4,0.82,f,
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD003,GBTRegressor,56.85,55.73,50.67,50.99,0.32,38.53,-0.517,379.4,0.75,f,
+lot1_v1,2026-12-11T20:13:50Z,B,GLOBAL,FD004,GBTRegressor,56.85,55.73,41.93,40.97,-0.96,30.79,0.435,379.4,0.76,f,
+lot1_v1,2026-12-11T20:13:50Z,A,FD001,FD001,LinearRegression,46.66,46.48,33.18,33.19,0.01,26.42,0.362,36,1.46,f,
+lot1_v1,2026-12-11T20:13:50Z,A,FD001,FD001,DecisionTreeRegressor,46.16,45.52,33.7,33.31,-0.38,24.3,0.357,34.2,0.7,f,
+lot1_v1,2026-12-11T20:13:50Z,A,FD001,FD001,RandomForestRegressor,45,44.37,31.64,32.91,1.27,23.48,0.373,111.2,1.14,t,"{""maxDepth"": 10, ""numTrees"": 30}"
+lot1_v1,2026-12-11T20:13:50Z,A,FD001,FD001,GBTRegressor,45.8,45.04,34.48,34.02,-0.46,25.6,0.33,91,0.45,f,
+lot1_v1,2026-12-11T20:13:50Z,A,FD002,FD002,LinearRegression,47.5,47.5,33.01,33.01,0,26.68,0.623,32.8,0.5,f,
+lot1_v1,2026-12-11T20:13:50Z,A,FD002,FD002,DecisionTreeRegressor,52.71,50.9,36.76,35.71,-1.05,26.46,0.559,40.8,1.09,f,
+lot1_v1,2026-12-11T20:13:50Z,A,FD002,FD002,RandomForestRegressor,49.81,47.25,33.23,31,-2.24,22.9,0.668,167.5,1.23,t,"{""maxDepth"": 10, ""numTrees"": 50}"
+lot1_v1,2026-12-11T20:13:50Z,A,FD002,FD002,GBTRegressor,49.57,48.74,35.06,34,-1.06,25.55,0.6,110.9,0.7,f,
+lot1_v1,2026-12-11T20:13:50Z,A,FD003,FD003,LinearRegression,70.77,69.25,53.28,55.98,2.7,45.24,-0.828,21.2,0.63,t,"{""elasticNetParam"": 0.5, ""regParam"": 1.0}"
+lot1_v1,2026-12-11T20:13:50Z,A,FD003,FD003,DecisionTreeRegressor,72.47,70.81,53.03,54.41,1.38,39.04,-0.727,26.2,0.46,f,
+lot1_v1,2026-12-11T20:13:50Z,A,FD003,FD003,RandomForestRegressor,69.11,69.96,51.31,50.72,-0.6,35.23,-0.501,88.5,0.48,f,
+lot1_v1,2026-12-11T20:13:50Z,A,FD003,FD003,GBTRegressor,74.5,71.45,50.9,52.01,1.11,36.96,-0.579,82.4,0.67,f,
+lot1_v1,2026-12-11T20:13:50Z,A,FD004,FD004,LinearRegression,56.26,56.26,46.96,46.96,0,37.44,0.258,33.6,0.53,f,
+lot1_v1,2026-12-11T20:13:50Z,A,FD004,FD004,DecisionTreeRegressor,62.97,60.76,49.47,46.92,-2.55,33.89,0.259,46.1,0.55,f,
+lot1_v1,2026-12-11T20:13:50Z,A,FD004,FD004,RandomForestRegressor,60.58,56.1,45.95,43.34,-2.61,31.6,0.368,217.1,1.37,t,"{""maxDepth"": 10, ""numTrees"": 50}"
+lot1_v1,2026-12-11T20:13:50Z,A,FD004,FD004,GBTRegressor,58.76,57.42,48.04,46.69,-1.35,34.37,0.267,139.7,0.69,f,

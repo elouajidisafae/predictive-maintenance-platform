@@ -44,7 +44,7 @@ docker compose ps postgres
 docker compose exec -T postgres psql -U maintenance_admin -d postgres -c "SELECT datname FROM pg_database WHERE datname IN ('hive_metastore', 'maintenance_reporting') ORDER BY datname;"
 ```
 
-**Résultat observé.** PostgreSQL était `healthy` et la requête a renvoyé les deux bases. `hive_metastore` sert au catalogue Hive et `maintenance_reporting` est destinée à la restitution.
+**Résultat observé.** PostgreSQL était `healthy` et la requête a renvoyé les deux bases initiales. `hive_metastore` sert au catalogue Hive. La restitution ML utilise `predictive_maintenance`, créée ultérieurement par le [script SQL ML](../scripts/ml/sql/create_postgres_tables.sql). La requête ci-dessus filtre uniquement les deux bases initiales.
 
 ### Hadoop HDFS 3.4.2
 

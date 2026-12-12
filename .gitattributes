@@ -1,1 +1,21 @@
 *.sh text eol=lf
+
+# Les contrôles du lot transféré reposent sur les octets d'origine.
+data/regression/lot1_v1/** -text
+data/regression/lot1_v1/*.csv whitespace=cr-at-eol
+data/regression/lot1_v1/logs/*.log binary
+scripts/12_ml_regression/train_regression.py -text
+scripts/12_ml_regression/tune_regression.py -text
+scripts/12_ml_regression/evaluate_regression.py -text
+scripts/12_ml_regression/save_regression_hive.py -text
+scripts/12_ml_regression/export_regression_postgres.py -text
+docs/12_ml_regression.md -text
+
+# Restituer les fins de ligne des archives historiques sur chaque poste.
+data/SHA256SUMS text eol=lf
+data/classification/** text eol=lf
+data/classification/05_evaluations_finales/global-test-final/** text eol=crlf
+data/classification/04_validation_globale/global-validation/** text eol=crlf
+data/classification/05_evaluations_finales/test-final/** text eol=crlf
+data/classification/03_seuils/thresholds-20261212-094750/threshold-comparison.csv text eol=crlf
+docs/resultats-benchmarks/**/*.csv text eol=crlf

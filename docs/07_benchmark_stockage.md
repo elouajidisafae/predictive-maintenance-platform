@@ -1,5 +1,18 @@
 # Étape 7 — Benchmark Avro, ORC et Parquet
 
+Pour consulter les résultats existants, ouvrir les [médianes de stockage](resultats-benchmarks/stockage/README.md). Les commandes Spark ci-dessous produisent une nouvelle campagne. Elles sont facultatives pour le ML. Les neuf mesures de chaque jeu proviennent de trois répétitions par format.
+
+Contrôle local des archives, sans Docker.
+
+```powershell
+Get-ChildItem docs/resultats-benchmarks/stockage -Filter '*.csv' | ForEach-Object {
+    $_.Name
+    Import-Csv -LiteralPath $_.FullName | Group-Object format | Select-Object Name,Count
+}
+```
+
+Attendre trois groupes de trois par jeu. En cas de résultat incomplet, conserver l’identifiant HDFS de l’essai et vérifier les répétitions avant de calculer une médiane. L’identifiant historique FD004 manque dans la synthèse. Les neuf lignes archivées permettent néanmoins de retrouver ses médianes.
+
 Le benchmark lit la table d’entraînement préparée du sous-ensemble choisi. Chaque format reçoit les mêmes lignes et le même schéma, avec une seule partition d’écriture et le codec Snappy. Le programme utilise Spark en mode local avec deux threads.
 
 Depuis PowerShell, avec les tables préparées disponibles :

@@ -1,6 +1,15 @@
 # Étape 2 — Environnement Windows
 
-Installer Git, Python et Docker Desktop. Exécuter le projet depuis PowerShell, avec Docker Desktop réglé sur les conteneurs Linux. Le moteur Docker utilise WSL 2 sur le poste de validation. L’utilisation de PowerShell a été retenue pour les deux membres du groupe.
+Installer Git, Python et Docker Desktop. Activer le moteur WSL 2 et les conteneurs Linux dans Docker Desktop, puis attendre le démarrage du moteur. Ouvrir PowerShell à la racine du dépôt. Python local sert à la validation et à la conversion des TXT. Les traitements distribués utilisent les dépendances de l’image Spark du projet.
+
+```powershell
+Get-Location
+git branch --show-current
+Get-Item compose.yaml, docker/spark/Dockerfile, scripts/04_exploration/validate_fd001.py
+wsl --status
+```
+
+Si la partie serveur de `docker version` est indisponible, vérifier Docker Desktop et le contexte actif avec `docker context show` avant de construire les images. La première construction nécessite un accès aux images et aux dépendances externes. Le test suivant télécharge aussi `hello-world` si nécessaire.
 
 ```powershell
 git --version

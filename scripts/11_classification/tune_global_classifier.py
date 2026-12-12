@@ -34,7 +34,7 @@ def rank(row):
 
 
 def configurations(results):
-    with (results / RUNS["FD002"] / "comparison.csv").open(encoding="utf-8-sig", newline="") as stream:
+    with (results / "02_hyperparametres" / RUNS["FD002"] / "comparison.csv").open(encoding="utf-8-sig", newline="") as stream:
         selected = {row["model_name"]: row for row in csv.DictReader(stream) if row["stage"] == "selected"}
     expected = {
         "logistic_regression": "logistic_regression-01",
@@ -56,7 +56,7 @@ def run(spark, results, output):
         for dataset, run_name in RUNS.items():
             args = SimpleNamespace(dataset=dataset, feature_tag="w5_h30", window=5, feature_set="temporal", seed=42)
             table = f"cmapss_features.{dataset.lower()}_w5_h30_train_features"
-            expected = json.loads((results / run_name / "input-fingerprint.json").read_text(encoding="utf-8"))
+            expected = json.loads((results / "02_hyperparametres" / run_name / "input-fingerprint.json").read_text(encoding="utf-8"))
             if fingerprint(spark.table(table)) != expected:
                 raise ValueError(f"{dataset}: input fingerprint differs from the archived training data")
             train, validation, metadata = stack.enter_context(prepared_vectors(spark, args))

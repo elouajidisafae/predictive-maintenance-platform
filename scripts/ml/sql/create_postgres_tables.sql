@@ -16,6 +16,14 @@ CREATE TABLE IF NOT EXISTS regression_metrics (
     rmse double precision NOT NULL,
     mae double precision NOT NULL,
     r2 double precision NOT NULL,
+    run_id text,
+    approach text,
+    train_dataset text,
+    val_rmse double precision,
+    test_mse double precision,
+    test_nasa double precision,
+    test_nasa_mean double precision,
+    is_best_val boolean,
     PRIMARY KEY (experiment_id)
 );
 
@@ -31,6 +39,12 @@ CREATE TABLE IF NOT EXISTS regression_predictions (
     cycle integer NOT NULL,
     rul_actual double precision NOT NULL,
     rul_predicted double precision NOT NULL,
+    run_id text,
+    approach text,
+    train_dataset text,
+    error double precision,
+    abs_error double precision,
+    nasa_sample_score double precision,
     PRIMARY KEY (experiment_id, engine_id, cycle)
 );
 
@@ -46,6 +60,12 @@ CREATE TABLE IF NOT EXISTS regression_benchmarks (
     prediction_time_sec double precision NOT NULL,
     train_rows bigint NOT NULL,
     prediction_rows bigint NOT NULL,
+    run_id text,
+    approach text,
+    train_dataset text,
+    n_features integer,
+    val_pred_sec double precision,
+    test_pred_sec double precision,
     PRIMARY KEY (experiment_id)
 );
 
@@ -58,10 +78,21 @@ CREATE TABLE IF NOT EXISTS regression_tuning (
     seed bigint NOT NULL,
     experiment_date timestamp without time zone NOT NULL,
     trial_id text NOT NULL,
-    params_json text NOT NULL,
+    params_json text,
     metric_name text NOT NULL,
     metric_value double precision NOT NULL,
     is_best boolean NOT NULL,
+    run_id text,
+    approach text,
+    train_dataset text,
+    base_val_rmse double precision,
+    base_test_rmse double precision,
+    tuned_test_rmse double precision,
+    delta_test_rmse double precision,
+    tuned_test_mae double precision,
+    tuned_test_r2 double precision,
+    tune_sec double precision,
+    pred_sec double precision,
     PRIMARY KEY (experiment_id, trial_id)
 );
 
@@ -73,8 +104,8 @@ CREATE TABLE IF NOT EXISTS classification_metrics (
     optimization text NOT NULL,
     seed bigint NOT NULL,
     experiment_date timestamp without time zone NOT NULL,
-    train_time_sec double precision NOT NULL,
-    prediction_time_sec double precision NOT NULL,
+    train_time_sec double precision,
+    prediction_time_sec double precision,
     accuracy double precision NOT NULL,
     precision double precision NOT NULL,
     recall double precision NOT NULL,
